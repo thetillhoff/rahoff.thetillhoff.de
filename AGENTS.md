@@ -17,6 +17,7 @@ make up     # build image, run at http://localhost:8080
 make down
 ```
 
+- A container that runs the image against a host folder needs `--userns=keep-id:uid=65532,gid=65532` (the distroless user). Without it the database does not open (`unable to open database file`). Never use `--user 0`.
 - The image embeds the templates and assets. After a template or CSS change, run `make down && make up`.
 - Create an invite: `docker exec rahoff /rahoff invite <name>` (local) or `make invite NAME=<name>` (cluster).
 

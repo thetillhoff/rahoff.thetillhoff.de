@@ -4,6 +4,8 @@
 
 - Create the first invites. Switch off Netlify after the check.
 - Check the Impressum and Datenschutz texts (legal check by the operator).
+- The repo is now `rahoff.thetillhoff.de`. CI tags the image `ghcr.io/<repo>`, so new builds go to `ghcr.io/thetillhoff/rahoff.thetillhoff.de`. Flux in `~/code/infra/kubernetes/apps/hydra/rahoff/` (`imageRepository.yaml`, `deployment.yaml`) still watches `rahoff.enforge.de`: no deploy happens until it is changed. Also rename the module in `go.mod`.
+- First deploy of the layouts: the startup step `normalizeLayouts` rewrites the blocks of every werk and category. It ran on local data only. After the deploy, open a ring, "Schmuck" and "Ringe" and check the text and the photos. Blocks that did not fit are in the trash.
 
 ## Open questions
 
