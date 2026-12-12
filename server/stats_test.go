@@ -175,7 +175,7 @@ func TestStatsReportCounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Persons != 3 || rep.AI != 1 || rep.Bots != 1 || rep.Visitors != 2 {
+	if rep.Persons.Views != 3 || rep.Persons.Visits != 2 || rep.Persons.Visitors != 2 || rep.Kinds[1].Views != 1 || rep.Kinds[2].Views != 1 {
 		t.Fatalf("%+v", rep)
 	}
 	if len(rep.Countries) != 2 || rep.Countries[0].Label != "DE" || rep.Countries[0].N != 2 {
@@ -214,4 +214,41 @@ func TestStatsPageNeedsLoginAndShowsNumbers(t *testing.T) {
 		t.Fatalf("invalid range falls back to 30 days: %d", rec.Code)
 	}
 	_ = http.StatusOK
+}
+
+func TestCountViewsSeparatesViewsVisitsAndVisitors(t *testing.T) {
+	now := time.Date(2026, 12, 12, 12, 0, 0, 0, siteZone)
+	at := func(h, m int) int64 { return time.Date(2026, 12, 12, h, m, 0, 0, siteZone).Unix() }
+	rows := []viewRow{
+		// anna: three views in one visit, then one after a pause of more than 30 minutes
+		{at(9, 0), "anna", "person"}, {at(9, 10), "anna", "person"}, {at(9, 25), "anna", "person"}, {at(11, 0), "anna", "person"},
+		{at(10, 0), "ben", "person"},
+		{at(10, 0), "", "person"}, // address unknown: a visit of its own, no visitor
+		{at(10, 0), "bot1", "bot"},
+	}
+	kinds, chart := countViews(rows, now, 1)
+	p := kinds[0]
+	if p.Views != 6 || p.Visits != 4 || p.Visitors != 2 {
+		t.Fatalf("persons %+v", p)
+	}
+	if kinds[2].Views != 1 || kinds[2].Visits != 1 || kinds[3].Views != 7 {
+		t.Fatalf("others %+v", kinds)
+	}
+	if len(chart.Buckets) != 24 {
+		t.Fatalf("%d hourly buckets", len(chart.Buckets))
+	}
+	byHour := map[string]Bucket{}
+	for _, b := range chart.Buckets {
+		byHour[b.Short] = b
+	}
+	if b := byHour["09 Uhr"]; b.Views != 3 || b.Visits != 1 {
+		t.Fatalf("09 Uhr %+v", b)
+	}
+	if b := byHour["11 Uhr"]; b.Views != 1 || b.Visits != 1 {
+		t.Fatalf("11 Uhr %+v", b)
+	}
+	_, daily := countViews(rows, now, 7)
+	if len(daily.Buckets) != 7 || daily.Buckets[6].Views != 6 || daily.Buckets[6].Visits != 4 || daily.Buckets[0].Views != 0 {
+		t.Fatalf("daily %+v", daily.Buckets)
+	}
 }

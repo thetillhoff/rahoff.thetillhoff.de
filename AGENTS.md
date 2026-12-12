@@ -45,6 +45,7 @@ make down
 - A visible page without content shows "Hier gibt es bisher noch keine Inhalte..." under the heading (`BlockView.Filled`). Edit mode hides it.
 - A new route needs a login or an entry in `publicRoutes` (`routes_test.go`). Every account action passes `confirmed` (a passkey prompt bound to session, action and target).
 - Input errors of the store are `ErrInvalid` (`invalid(...)`): the API answers them with 400, everything else with 500.
+- The visitor page separates views (one page call), visits (views of one visitor hash with no pause above 30 minutes, `visitGap`) and visitors (distinct hashes). Day buckets use the Europe/Berlin day. Computed in Go (`countViews`) from the views of the period, not in SQL.
 - Server-side views are counted only for public pages and not for logged-in users. The IP address is never stored.
 - Text for visitors and editors is German, code and docs are English.
 

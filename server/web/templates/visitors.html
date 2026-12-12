@@ -5,17 +5,50 @@
 <p class="back"><a href="/">← Zurück zur Startseite</a></p>
 <h1>Besucher</h1>
 <p class="range" role="group" aria-label="Zeitraum">Zeitraum:
+  {{if eq .Days 1}}<strong>24 Stunden</strong>{{else}}<a href="?tage=1">24 Stunden</a>{{end}}
   {{if eq .Days 7}}<strong>7 Tage</strong>{{else}}<a href="?tage=7">7 Tage</a>{{end}}
   {{if eq .Days 30}}<strong>30 Tage</strong>{{else}}<a href="?tage=30">30 Tage</a>{{end}}
   {{if eq .Days 90}}<strong>90 Tage</strong>{{else}}<a href="?tage=90">90 Tage</a>{{end}}
 </p>
-<p>Die Zahlen zählen nur Aufrufe von Besuchern. Eigene Aufrufe nach der Anmeldung zählen nicht.</p>
+<p class="hint">Ein <strong>Aufruf</strong> ist eine aufgerufene Seite. Ein <strong>Besuch</strong> ist eine Folge von Aufrufen derselben Person: nach 30 Minuten Pause beginnt ein neuer Besuch. <strong>Besucher</strong> sind verschiedene Personen, ungefähr gezählt nach Adresse. Eigene Aufrufe nach der Anmeldung zählen nicht.</p>
 <dl class="totals">
-  <div><dt>Aufrufe von Personen</dt><dd>{{.Persons}}</dd></div>
-  <div><dt>Besucher (ungefähr)</dt><dd>{{.Visitors}}</dd></div>
-  <div><dt>Aufrufe von KI-Diensten</dt><dd>{{.AI}}</dd></div>
-  <div><dt>Aufrufe von Robotern</dt><dd>{{.Bots}}</dd></div>
+  <div><dt>Aufrufe von Personen</dt><dd>{{.Persons.Views}}</dd></div>
+  <div><dt>Besuche von Personen</dt><dd>{{.Persons.Visits}}</dd></div>
+  <div><dt>Besucher (ungefähr)</dt><dd>{{.Persons.Visitors}}</dd></div>
 </dl>
+
+<h2>Verlauf</h2>
+{{with .Chart}}{{$c := .}}
+<figure class="chart">
+  <ul class="legend" aria-label="Legende">
+    <li><span class="swatch swatch--views" aria-hidden="true"></span>Aufrufe von Personen</li>
+    <li><span class="swatch swatch--visits" aria-hidden="true"></span>Besuche von Personen</li>
+  </ul>
+  <svg viewBox="0 0 {{.W}} {{.H}}" role="img" aria-labelledby="chart-title chart-desc">
+    <title id="chart-title">Aufrufe und Besuche von Personen</title>
+    <desc id="chart-desc">Die Zahlen stehen in der Tabelle unter dem Diagramm.</desc>
+    {{range .Ticks}}<line class="grid" x1="{{$c.Left}}" x2="{{$c.PlotRight}}" y1="{{.Y}}" y2="{{.Y}}"/>
+    <text class="axis" x="{{$c.Left}}" y="{{.Y}}" text-anchor="end" dx="-6" dy="4">{{.Label}}</text>{{end}}
+    {{range .XLabels}}<text class="axis" x="{{.X}}" y="{{$c.LabelY}}" text-anchor="{{.End}}">{{.Text}}</text>{{end}}
+    <polyline class="line line--views" points="{{.ViewsLine}}"/>
+    <polyline class="line line--visits" points="{{.VisitsLine}}"/>
+    {{range .Buckets}}{{if $c.Markers}}<circle class="dot dot--views" cx="{{.X}}" cy="{{.YViews}}" r="4"/>
+    <circle class="dot dot--visits" cx="{{.X}}" cy="{{.YVisits}}" r="4"/>{{end}}
+    <circle class="hit" cx="{{.X}}" cy="{{.YViews}}" r="7"><title>{{.Label}}: {{.Views}} Aufrufe, {{.Visits}} Besuche</title></circle>{{end}}
+  </svg>
+  <details>
+    <summary>Zahlen als Tabelle</summary>
+    <table><thead><tr><th scope="col">{{if eq $.Stats.Days 1}}Stunde{{else}}Tag{{end}}</th><th scope="col" class="num">Aufrufe</th><th scope="col" class="num">Besuche</th></tr></thead>
+    <tbody>{{range .Buckets}}<tr><td>{{.Label}}</td><td class="num">{{.Views}}</td><td class="num">{{.Visits}}</td></tr>{{end}}</tbody></table>
+  </details>
+</figure>
+{{end}}
+
+<h2>Aufrufe, Besuche und Besucher</h2>
+<table>
+  <thead><tr><th scope="col">Wer</th><th scope="col" class="num">Aufrufe</th><th scope="col" class="num">Besuche</th><th scope="col" class="num">Besucher</th></tr></thead>
+  <tbody>{{range .Kinds}}<tr><td>{{.Label}}</td><td class="num">{{.Views}}</td><td class="num">{{.Visits}}</td><td class="num">{{if .Visitors}}{{.Visitors}}{{else}}-{{end}}</td></tr>{{end}}</tbody>
+</table>
 <h2>Seiten</h2>
 {{template "table" (table "Seite" .Pages)}}
 <h2>Länder</h2>

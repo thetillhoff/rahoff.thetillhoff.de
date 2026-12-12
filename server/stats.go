@@ -141,8 +141,9 @@ type CountRow struct {
 
 type StatsReport struct {
 	Days              int
-	Persons, AI, Bots int
-	Visitors          int
+	Kinds             []KindRow // persons, AI services, robots, all
+	Persons           KindRow
+	Chart             Chart
 	Pages, Countries  []CountRow
 	Referrers, Agents []CountRow
 	IPVersions        []CountRow
@@ -169,16 +170,25 @@ func (s *Store) statsReport(ctx context.Context, days int) (StatsReport, error) 
 	rep := StatsReport{Days: days}
 	from := s.now().Add(-time.Duration(days) * 24 * time.Hour).Unix()
 	to := s.now().Unix()
-	for kind, dst := range map[string]*int{"person": &rep.Persons, "ai": &rep.AI, "bot": &rep.Bots} {
-		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM views WHERE client_kind = ? AND ts >= ? AND ts <= ?`, kind, from, to).Scan(dst); err != nil {
-			return rep, err
-		}
-	}
-	if err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(DISTINCT visitor_hash) FROM views WHERE client_kind = 'person' AND ts >= ? AND ts <= ?`, from, to).Scan(&rep.Visitors); err != nil {
+	vs, err := s.db.QueryContext(ctx, `SELECT ts, COALESCE(visitor_hash, ''), client_kind FROM views WHERE ts >= ? AND ts <= ?`, from, to)
+	if err != nil {
 		return rep, err
 	}
-	var err error
+	var rows []viewRow
+	for vs.Next() {
+		var r viewRow
+		if err := vs.Scan(&r.TS, &r.Hash, &r.Kind); err != nil {
+			vs.Close()
+			return rep, err
+		}
+		rows = append(rows, r)
+	}
+	vs.Close()
+	if err := vs.Err(); err != nil {
+		return rep, err
+	}
+	rep.Kinds, rep.Chart = countViews(rows, s.now(), days)
+	rep.Persons = rep.Kinds[0]
 	if rep.Pages, err = s.rows(ctx, `
 SELECT COALESCE(p.title, v.path), COUNT(*) AS n FROM views v LEFT JOIN pages p ON p.id = v.page_id
 WHERE v.client_kind = 'person' AND v.ts >= ? AND v.ts <= ? GROUP BY v.page_id, v.path ORDER BY n DESC, 1 LIMIT 15`, from, to); err != nil {
@@ -219,7 +229,7 @@ func (a *App) accountPage(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) statsPage(w http.ResponseWriter, r *http.Request) {
 	days, _ := strconv.Atoi(r.URL.Query().Get("tage"))
-	if days != 7 && days != 90 {
+	if days != 1 && days != 7 && days != 90 {
 		days = 30
 	}
 	rep, err := a.store.statsReport(r.Context(), days)
