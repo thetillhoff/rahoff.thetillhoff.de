@@ -333,13 +333,13 @@ func TestEditControlsOnlyWithSession(t *testing.T) {
 	a := newAuthApp(t)
 	p := visible(t, a.store, 1, "werk", "Ring")
 	visitor := get(a, pageURL(p)).Body.String()
-	for _, hidden := range []string{"edit-toggle", "edit/main.js", "data-block-id", "data-page-id"} {
+	for _, hidden := range []string{"admin-menu", "edit/main.js", "edit/admin.js", "data-block-id", "data-page-id"} {
 		if strings.Contains(visitor, hidden) {
 			t.Errorf("visitor page contains %q", hidden)
 		}
 	}
 	editor := get(a, pageURL(p), editorCookie(t, a)).Body.String()
-	for _, want := range []string{`id="edit-toggle"`, staticURL("edit/main.js"), "data-block-id=", fmt.Sprintf(`data-page-id="%d"`, p.ID), "data-updated="} {
+	for _, want := range []string{`class="admin-menu"`, `id="logout"`, staticURL("edit/admin.js"), staticURL("edit/main.js"), "data-block-id=", fmt.Sprintf(`data-page-id="%d"`, p.ID), "data-updated="} {
 		if !strings.Contains(editor, want) {
 			t.Errorf("editor page lacks %q", want)
 		}
@@ -368,7 +368,7 @@ func TestToolPagesNeedLogin(t *testing.T) {
 			t.Errorf("%s: %d", path, rec.Code)
 		}
 		rec = get(a, path, editorCookie(t, a))
-		if rec.Code != 200 || strings.Contains(rec.Body.String(), "edit-toggle") {
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), `class="admin-menu"`) {
 			t.Errorf("%s with login: %d", path, rec.Code)
 		}
 	}

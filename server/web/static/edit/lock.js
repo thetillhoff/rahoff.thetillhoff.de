@@ -19,6 +19,11 @@ async function lockedBy(pageId, info) {
     buttons: [{ label: 'Abbrechen', value: 'cancel', primary: true }, { label: 'Sperre aufheben …', value: 'force' }],
   });
   if (first !== 'force') return false;
+  return takeOver(pageId, info);
+}
+
+// takeOver asks for a second time, names the risk, and then takes the lock by force.
+export async function takeOver(pageId, info) {
   const second = await dialog({
     title: 'Sperre wirklich aufheben?',
     body: h('div', {}, details(info),
@@ -29,6 +34,18 @@ async function lockedBy(pageId, info) {
   if (second !== 'force') return false;
   await api('POST', `/api/pages/${pageId}/lock/force`);
   return true;
+}
+
+// tryAcquire takes the lock without a dialog. It returns true, or the lock info of the holder.
+export async function tryAcquire(pageId) {
+  try {
+    await api('POST', `/api/pages/${pageId}/lock`);
+    return true;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 423) return err.body;
+    toast(err.message, { error: true });
+    return { holder: 'Jemand' };
+  }
 }
 
 // acquire returns true when this session holds the lock of the page.

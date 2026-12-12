@@ -41,7 +41,6 @@ async function diag(page) {
 
   // 2. turn edit mode on
   await page.goto(BASE + '/schmuck/ringe/eichenstein');
-  await page.click('#edit-toggle');
   await page.waitForSelector('body.editing');
   check('edit mode starts and the page bar shows', (await page.locator('.page-bar').count()) === 1);
 

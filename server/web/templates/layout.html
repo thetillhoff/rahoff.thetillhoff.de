@@ -22,7 +22,20 @@
         {{end}}<li><a href="{{.Mailto}}">Kontakt</a></li>
       </ul>
     </nav>
-    {{if and .Editor .Page}}<button type="button" id="edit-toggle" class="button edit-toggle" aria-pressed="false">Bearbeiten</button>{{end}}
+    {{if .Editor}}<div class="admin">
+      <span id="edit-status" class="edit-status" role="status" aria-live="polite"></span>
+      <button type="button" id="draft-discard" class="button button--danger" hidden>Ungespeichertes verwerfen</button>
+      <details class="admin-menu">
+        <summary class="button button--plain">Admin</summary>
+        <ul class="admin-list">
+          <li><a href="/edit/trash">Papierkorb</a></li>
+          <li><a href="/edit/visitors">Besucher</a></li>
+          <li><a href="/edit/users">Benutzer</a></li>
+          <li><a href="/edit/account">Mein Konto</a></li>
+          <li><button type="button" id="logout">Abmelden</button></li>
+        </ul>
+      </details>
+    </div>{{end}}
   </div>
 </header>
 <main id="main" tabindex="-1" class="wrap{{if .IsRoot}} start{{end}}"{{if .Editor}}{{with .Page}} data-session="{{$.SessionKey}}" data-page-id="{{.ID}}" data-updated="{{.UpdatedAt}}" data-layout="{{.Layout}}"{{end}}{{end}}>
@@ -35,6 +48,7 @@
   </div>
 </footer>
 <script src="{{static "gallery.js"}}" defer></script>
+{{if .Editor}}<script type="module" src="{{static "edit/admin.js"}}"></script>{{end}}
 {{if and .Editor .Page}}<script type="module" src="{{static "edit/main.js"}}"></script>
 {{end}}
 </body>

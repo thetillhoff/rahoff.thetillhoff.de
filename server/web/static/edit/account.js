@@ -70,7 +70,7 @@ async function render() {
     button('Umbenennen', k.name, () => rename(k)),
     passkeys.length > 1 ? button('Entfernen', k.name, () => remove(k)) : null))));
   sessionList.replaceChildren(h('ul', { class: 'user-list', role: 'list' }, sessions.map((s) => row(s.label,
-    s.current ? 'dieses Gerät' : used(s),
+    `${s.current ? 'dieses Gerät, ' : ''}angemeldet ${formatTime(s.created_at)}, ${used(s)}`,
     s.current ? null : button('Abmelden', `${s.label}, angemeldet ${formatTime(s.created_at)}`, () => end(`/api/account/sessions/${s.id}`, String(s.id)))))));
   endOthers.hidden = sessions.length < 2;
 }

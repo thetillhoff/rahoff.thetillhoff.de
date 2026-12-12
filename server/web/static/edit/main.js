@@ -1,15 +1,14 @@
-// Edit mode: starts when a logged-in user turns it on. The server renders the page, this code adds the controls.
+// Edit mode: a logged-in user is always in it. The server renders the page, this code adds the controls.
 
 import { $, h, toast, dialog, confirmDialog } from './ui.js';
 import { api, ApiError, NetworkError } from './api.js';
 import * as draft from './draft.js';
-import { acquire, release } from './lock.js';
+import { acquire, tryAcquire, takeOver, release } from './lock.js';
 import { enhanceBlocks } from './blocks.js';
 import { pageBar } from './pagebar.js';
 import { treePanel, treeTab, flatTree } from './tree.js';
 
 const main = $('#main');
-const toggle = $('#edit-toggle');
 const pageId = Number(main.dataset.pageId);
 let editing = false;
 let panel = null;
@@ -81,13 +80,6 @@ const ctx = {
     await this.refresh();
     draft.setStatus('Verworfen');
   },
-  async logout() {
-    try { await api('POST', '/api/logout'); } catch { /* the cookie is gone either way */ }
-    localStorage.removeItem('rahoff:edit');
-    draft.discardAll();
-    draft.dropDrafts();
-    location.href = '/';
-  },
 };
 
 function markTree(on) {
@@ -125,18 +117,29 @@ async function offerRestore() {
   }
 }
 
-async function enter() {
-  localStorage.setItem('rahoff:edit', '1');
-  if (!(await acquire(pageId))) {
-    localStorage.removeItem('rahoff:edit');
-    return;
-  }
+// lockedNotice tells who holds the page. The page stays readable, and the editor can try again or take over.
+function lockedNotice(info) {
+  const notice = h('p', { class: 'notice lock-notice', role: 'status' },
+    `${info.holder} bearbeitet diese Seite. Sie kann hier nur angesehen werden. `,
+    h('button', { type: 'button', class: 'link-button', onclick: async () => { if (await tryAgain()) notice.remove(); } }, 'Erneut versuchen'),
+    ' ',
+    h('button', { type: 'button', class: 'link-button', onclick: async () => { if (await takeOver(pageId, info)) { notice.remove(); await start(); } } }, 'Sperre aufheben …'));
+  main.prepend(notice);
+}
+
+async function tryAgain() {
+  const got = await tryAcquire(pageId);
+  if (got === true) { await start(); return true; }
+  toast(`${got.holder} bearbeitet diese Seite noch.`, { error: true });
+  return false;
+}
+
+async function start() {
   await Promise.all([loadScript(new URL('../vendor/sortable.min.js', import.meta.url).href), loadScript(new URL('../vendor/cropper.min.js', import.meta.url).href)]);
   document.execCommand('defaultParagraphSeparator', false, 'p');
   editing = true;
   document.body.classList.add('editing');
-  toggle.setAttribute('aria-pressed', 'true');
-  toggle.textContent = 'Bearbeiten beenden';
+  $('#draft-discard').addEventListener('click', () => ctx.discardDraft());
   draft.init(main.dataset.session, pageId, Number(main.dataset.updated), (err) => ctx.fail(err));
   panel = treePanel(ctx);
   document.body.append(panel, treeTab(ctx));
@@ -146,14 +149,16 @@ async function enter() {
   await offerRestore();
 }
 
-function leave() {
-  localStorage.removeItem('rahoff:edit');
-  release();
-  location.reload();
+async function enter() {
+  const got = await tryAcquire(pageId);
+  if (got === true) await start();
+  else lockedNotice(got);
 }
 
-toggle.addEventListener('click', () => (editing ? leave() : enter()));
 window.addEventListener('pagehide', () => { if (editing) release(); });
+// A page that comes back from the back-forward cache has lost its lock: load it again.
+window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+if (main.dataset.pageId) enter();
 
 const flash = sessionStorage.getItem('rahoff:flash');
 if (flash) {
@@ -169,4 +174,3 @@ if (flash) {
     },
   } : {});
 }
-if (localStorage.getItem('rahoff:edit') === '1') enter();

@@ -1,4 +1,4 @@
-// The bar at the top of the page in edit mode: title, visibility, move, delete and the links to the other tools.
+// The bar at the top of the page: what belongs to this page. The tools and the account are in the Admin menu.
 
 import { h } from './ui.js';
 import { save, hasUnsaved } from './draft.js';
@@ -45,13 +45,5 @@ export function pageBar(ctx, page) {
       h('button', { type: 'button', class: 'button button--plain', onclick: () => moveDialog(ctx) }, 'Verschieben nach …'),
       h('button', { type: 'button', class: 'button button--danger', onclick: () => deleteDialog(ctx) }, 'Löschen'));
   }
-  bar.append(
-    h('a', { class: 'button button--plain', href: '/edit/trash' }, 'Papierkorb'),
-    h('a', { class: 'button button--plain', href: '/edit/visitors' }, 'Besucher'),
-    h('a', { class: 'button button--plain', href: '/edit/users' }, 'Benutzer'),
-    h('a', { class: 'button button--plain', href: '/edit/account' }, 'Mein Konto'),
-    h('button', { type: 'button', class: 'button button--plain', onclick: ctx.logout }, 'Abmelden'),
-    h('span', { id: 'edit-status', class: 'edit-status', role: 'status', 'aria-live': 'polite' }),
-    h('button', { type: 'button', class: 'button button--danger', id: 'draft-discard', hidden: !hasUnsaved(), onclick: () => ctx.discardDraft() }, 'Ungespeichertes verwerfen'));
   return bar;
 }
