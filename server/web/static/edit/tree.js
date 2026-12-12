@@ -31,6 +31,45 @@ function descendants(flat, id) {
 
 // ---- side panel
 
+// LAYOUT_NAMES names the fixed layouts. A free page has no label.
+export const LAYOUT_NAMES = { werk: 'Werk', category: 'Kategorie' };
+
+const TREE_WIDTH = { min: 240, max: 640, default: 352 };
+
+// treeWidth keeps the width of the panel in the variable that the style sheet reads.
+function setTreeWidth(px, save = true) {
+  const limit = Math.min(TREE_WIDTH.max, Math.round(window.innerWidth * 0.6));
+  const w = Math.max(TREE_WIDTH.min, Math.min(limit, Math.round(px)));
+  document.documentElement.style.setProperty('--tree-width', `${w}px`);
+  if (save) localStorage.setItem('rahoff:treewidth', String(w));
+  return w;
+}
+
+// treeResizer is the edge of the panel that can be dragged, or moved with the arrow keys.
+function treeResizer() {
+  const stored = Number(localStorage.getItem('rahoff:treewidth'));
+  let width = setTreeWidth(stored || TREE_WIDTH.default, false);
+  const bar = h('div', { class: 'tree-resize', role: 'separator', 'aria-orientation': 'vertical', tabindex: '0', 'aria-label': 'Breite der Seitenliste', title: 'Ziehen, um die Breite zu ändern. Doppelklick: Standardbreite.' });
+  const show = () => bar.setAttribute('aria-valuenow', String(width));
+  show();
+  const apply = (px, save) => { width = setTreeWidth(px, save); show(); };
+  bar.addEventListener('pointerdown', (e) => {
+    bar.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  bar.addEventListener('pointermove', (e) => { if (bar.hasPointerCapture(e.pointerId)) apply(e.clientX, false); });
+  bar.addEventListener('pointerup', (e) => { bar.releasePointerCapture(e.pointerId); apply(width, true); });
+  bar.addEventListener('dblclick', () => apply(TREE_WIDTH.default, true));
+  bar.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') apply(width - 16, true);
+    else if (e.key === 'ArrowRight') apply(width + 16, true);
+    else return;
+    e.preventDefault();
+  });
+  window.addEventListener('resize', () => apply(width, false));
+  return bar;
+}
+
 // treeTab is the arrow at the screen edge that opens and closes the panel. It is always in view.
 export function treeTab(ctx) {
   return h('button', { type: 'button', class: 'tree-tab', id: 'tree-toggle', 'aria-controls': 'tree-panel', onclick: () => ctx.setTree() });
@@ -39,14 +78,7 @@ export function treeTab(ctx) {
 export function treePanel(ctx) {
   const panel = h('aside', { id: 'tree-panel', class: 'tree-panel', 'aria-label': 'Seiten' });
   const list = h('div', { class: 'tree-body' });
-  panel.append(
-    h('h2', {}, 'Seiten'),
-    list,
-    h('button', { type: 'button', class: 'button button--plain', 'data-act': 'new' }, '＋ Neue Seite'));
-  panel.addEventListener('click', (e) => {
-    const act = e.target.dataset?.act;
-    if (act === 'new') newPageDialog(ctx);
-  });
+  panel.append(h('h2', {}, 'Seiten'), list, treeResizer());
 
   async function render() {
     let tree;
@@ -55,6 +87,7 @@ export function treePanel(ctx) {
       const li = h('li', { 'data-id': n.id });
       const row = h('div', { class: 'tree-row' });
       if (n.id !== 1) row.append(h('button', { type: 'button', class: 'tool tree-handle', 'aria-label': `${n.title} verschieben (ziehen)`, title: 'Zum Verschieben ziehen' }, '⠿'));
+      if (LAYOUT_NAMES[n.layout] && n.id !== 1) row.append(h('span', { class: 'badge badge--layout' }, LAYOUT_NAMES[n.layout]));
       const link = h('a', { href: n.url, class: n.visible ? '' : 'is-hidden', title: n.id === 1 ? 'Startseite' : n.title }, n.id === 1 ? 'Startseite' : n.title);
       if (n.id === ctx.pageId) link.setAttribute('aria-current', 'page');
       row.append(link);
@@ -64,6 +97,8 @@ export function treePanel(ctx) {
       if (n.layout === 'category' || n.id === 1) { // only these take subpages, also by drag
         const ul = h('ul', { 'data-parent-id': n.id });
         n.children.forEach((c) => ul.append(build(c)));
+        // The end of every list that takes subpages: a new page is one click away, also in an empty category.
+        ul.append(h('li', { class: 'tree-new' }, h('button', { type: 'button', class: 'button button--plain', onclick: () => newPageDialog(ctx, n.id) }, '＋ Neue Seite')));
         li.append(ul);
       }
       return li;
@@ -73,7 +108,7 @@ export function treePanel(ctx) {
     for (const ul of $$('ul', list)) {
       if (ul === root) continue;
       window.Sortable.create(ul, {
-        group: 'pages', handle: '.tree-handle', animation: 120, fallbackOnBody: true, swapThreshold: 0.65,
+        group: 'pages', handle: '.tree-handle', draggable: 'li[data-id]', animation: 120, fallbackOnBody: true, swapThreshold: 0.65,
         onEnd: async (evt) => {
           const id = Number(evt.item.dataset.id);
           const parent = Number(evt.to.dataset.parentId);
@@ -99,11 +134,11 @@ export function treePanel(ctx) {
 
 // ---- dialogs
 
-export async function newPageDialog(ctx) {
+export async function newPageDialog(ctx, parentId) {
   const flat = await flatTree();
   const here = flat.find((p) => p.id === ctx.pageId);
   const takes = (p) => p.layout === 'category' || p.id === 1;
-  const defaultParent = here && takes(here) ? here.id : here?.parent_id || 1;
+  const defaultParent = parentId ?? (here && takes(here) ? here.id : here?.parent_id || 1);
   const title = h('input', { type: 'text', class: 'field', required: true, 'aria-label': 'Titel' });
   const layout = (value, label, checked) => {
     const i = h('input', { type: 'radio', name: 'layout', value });

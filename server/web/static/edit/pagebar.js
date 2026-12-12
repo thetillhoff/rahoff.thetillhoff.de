@@ -2,7 +2,7 @@
 
 import { h } from './ui.js';
 import { save, hasUnsaved } from './draft.js';
-import { moveDialog, deleteDialog } from './tree.js';
+import { moveDialog, deleteDialog, LAYOUT_NAMES } from './tree.js';
 
 export function pageBar(ctx, page) {
   const isRoot = page.id === 1;
@@ -39,6 +39,7 @@ export function pageBar(ctx, page) {
       if (r) await ctx.refresh();
     });
     bar.append(
+      ...(LAYOUT_NAMES[page.layout] ? [h('span', { class: 'badge badge--layout', title: 'Art der Seite' }, LAYOUT_NAMES[page.layout])] : []),
       h('label', { class: 'bar-field' }, 'Titel ', title),
       ...(symbol ? [symbol] : []),
       h('label', { class: 'bar-switch' }, visible, ' Sichtbar'),
