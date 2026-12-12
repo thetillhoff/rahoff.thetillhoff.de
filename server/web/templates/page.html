@@ -9,11 +9,18 @@
 
 {{define "gallery-item"}}<a class="photo" href="{{.Large}}" data-large="{{.Large}}" data-alt="{{.Alt}}" data-photo-id="{{.ID}}">{{template "photo" .}}</a>{{end}}
 
+{{define "viewer"}}{{with index . 0}}<div class="viewer" data-count="{{len $}}">
+  <a class="viewer-stage" href="{{.Large}}" data-large="{{.Large}}"><img src="{{.URL}}" srcset="{{.Srcset}}" sizes="(min-width: 44rem) 36rem, 100vw" width="{{.W}}" height="{{.H}}" alt="{{.Alt}}" fetchpriority="high" decoding="async"></a>{{end}}
+  <ul class="gallery thumbs">{{range $i, $p := .}}<li>{{template "thumb" $p}}</li>{{end}}</ul>
+</div>{{end}}
+
+{{define "thumb"}}<a class="photo" href="{{.Large}}" data-large="{{.Large}}" data-alt="{{.Alt}}" data-photo-id="{{.ID}}" data-src="{{.URL}}" data-srcset="{{.Srcset}}" data-w="{{.W}}" data-h="{{.H}}">{{template "photo" .}}</a>{{end}}
+
 {{define "block"}}{{if .Edit}}<section class="block" data-block-id="{{.ID}}" data-block-type="{{.Type}}">{{template "block-body" .}}</section>{{else}}{{template "block-body" .}}{{end}}{{end}}
 
 {{define "block-body"}}{{if eq .Type "banner"}}{{if .Banner}}<figure class="banner" data-photo-id="{{.Banner.ID}}" data-max-w="{{.Banner.MaxW}}">{{template "photo" .Banner}}{{if .Caption}}<figcaption>{{.Caption}}</figcaption>{{end}}</figure>{{end}}
 {{else if eq .Type "text"}}<div class="prose" data-block="{{.ID}}">{{.Text}}</div>
-{{else if eq .Type "photos"}}{{if .Photos}}<ul class="grid gallery grid--d3 grid--p2 grid--left">{{range .Photos}}<li>{{template "gallery-item" .}}</li>{{end}}</ul>{{end}}
+{{else if eq .Type "photos"}}{{if .Photos}}{{template "viewer" .Photos}}{{end}}
 {{else if eq .Type "grid"}}{{if or .Grid.Cards .Grid.Photos}}<ul class="grid {{.Grid.Classes}}{{if .Grid.Photos}} gallery{{end}}">{{range .Grid.Cards}}<li>{{template "card" .}}</li>{{end}}{{range .Grid.Photos}}<li>{{template "gallery-item" .}}</li>{{end}}</ul>{{end}}
 {{else if eq .Type "card"}}<div class="single-card">{{template "card" .Card}}</div>
 {{end}}{{end}}

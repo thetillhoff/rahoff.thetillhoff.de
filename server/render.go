@@ -240,7 +240,7 @@ func (s *Store) blockViews(ctx context.Context, p Page, editor bool) ([]BlockVie
 			json.Unmarshal(b.Data, &d)
 			bv.Text = template.HTML(sanitizeHTML(d.HTML)) // sanitized again: the data may predate a stricter rule
 		case BlockPhotos:
-			if bv.Photos, err = s.galleryViews(ctx, p.ID, p.Title, "(min-width: 44rem) 33vw, 50vw"); err != nil {
+			if bv.Photos, err = s.galleryViews(ctx, p.ID, p.Title, "8rem"); err != nil {
 				return nil, err
 			}
 		case BlockGrid:

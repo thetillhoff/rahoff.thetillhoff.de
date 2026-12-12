@@ -96,6 +96,16 @@ main:focus { outline: none; }
 .gallery .photo { display: block; }
 .gallery img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius); }
 
+/* The stage has a fixed shape, so a photo of any format never moves the page. */
+.viewer { max-width: 40rem; margin-block: var(--space-md); }
+.viewer-stage { display: block; aspect-ratio: 4 / 3; background: var(--color-wash); border-radius: var(--radius); cursor: zoom-in; }
+.viewer-stage img { width: 100%; height: 100%; aspect-ratio: auto; object-fit: contain; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); gap: var(--space-sm); list-style: none; margin: var(--space-sm) 0 0; padding: 0; }
+.thumbs .photo { border-radius: var(--radius); outline: 3px solid transparent; outline-offset: 2px; }
+.thumbs .photo[aria-current="true"] { outline-color: var(--color-accent); }
+.thumbs img { aspect-ratio: 1; }
+.viewer[data-count="1"] .thumbs { display: none; }
+
 .button { display: inline-block; padding: var(--space-sm) var(--space-lg); min-height: 44px; line-height: 28px; background: var(--color-accent); color: var(--color-on-accent); text-decoration: none; font-weight: 600; border-radius: var(--radius); border: 0; cursor: pointer; font-family: inherit; font-size: inherit; }
 .button:hover { filter: brightness(1.25); }
 .inquiry { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); margin: var(--space-xl) 0 0; padding-top: var(--space-md); border-top: 1px solid var(--color-line); }

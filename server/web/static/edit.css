@@ -65,6 +65,10 @@ label .field { display: block; width: 100%; margin-top: var(--space-xs); }
 .prose[contenteditable]:empty::before { content: attr(data-placeholder); color: var(--color-muted); }
 
 .editing-gallery li { position: relative; }
+body.editing .viewer { max-width: none; }
+body.editing .viewer-stage { display: none; }
+body.editing .viewer .thumbs, body.editing .viewer[data-count="1"] .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
+body.editing .thumbs img { aspect-ratio: 4 / 3; }
 .photo-tools { position: absolute; inset: auto 0 0 0; display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-xs); padding: var(--space-xs); background: rgb(255 255 255 / 0.9); }
 .photo-tools .tool { min-width: 44px; cursor: pointer; }
 .photo-tools .photo-handle { cursor: grab; }

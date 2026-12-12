@@ -373,3 +373,19 @@ func TestToolPagesNeedLogin(t *testing.T) {
 		}
 	}
 }
+
+func TestGalleryShowsFirstPhotoInStageAndAllAsThumbnails(t *testing.T) {
+	a := newAuthApp(t)
+	p := visible(t, a.store, 1, "piece", "Foto")
+	first := uploadTestPhoto(t, a.store, p.ID, "gallery")
+	uploadTestPhoto(t, a.store, p.ID, "gallery")
+	body := get(a, pageURL(p)).Body.String()
+	stage := body[strings.Index(body, `class="viewer-stage"`):]
+	stage = stage[:strings.Index(stage, "</a>")]
+	if !strings.Contains(stage, fmt.Sprintf("/media/%d/", first.ID)) || !strings.Contains(stage, "width=") || !strings.Contains(stage, "height=") {
+		t.Fatalf("stage does not show the first photo with its size:\n%s", stage)
+	}
+	if n := strings.Count(body, `data-srcset=`); n != 2 {
+		t.Fatalf("%d thumbnails, want 2", n)
+	}
+}
