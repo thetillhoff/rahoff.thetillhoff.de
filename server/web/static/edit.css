@@ -65,6 +65,8 @@ label .field { display: block; width: 100%; margin-top: var(--space-xs); }
 .prose[contenteditable]:empty::before { content: attr(data-placeholder); color: var(--color-muted); }
 
 .editing-gallery li { position: relative; }
+body.editing main.start { justify-content: flex-start; }
+body.editing main.start > :not(.sr-only) { max-width: none; margin-inline: 0; }
 body.editing .viewer { max-width: none; }
 body.editing .fixed-heading, body.editing .empty-notice { display: none; }
 body.editing .viewer-stage { display: none; }

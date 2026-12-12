@@ -39,6 +39,7 @@ make down
 - Public photos are cached for one day, not as `immutable`: a CDN keeps a photo of a hidden page for that long. The origin answers 404 at once.
 - A new page starts hidden. A hidden page hides its subpages.
 - A page has a layout (`pages.layout`): `werk` (fixed blocks: photos, execution, description), `category` (fixed: text and the grid of subpages) or `free` (blocks in any order). Only the start page and categories take subpages. The API refuses to add, move or remove blocks of a fixed layout (`requireFreeLayout`), so every werk and category looks the same.
+- The start page shows its content in a centered column with left-aligned text (`main.start`, CSS only). A top-level page can have one emoji before its name in the main menu (`pages.icon`), never on the page itself.
 - A visible page without content shows "Hier gibt es bisher noch keine Inhalte..." under the heading (`BlockView.Filled`). Edit mode hides it.
 - A new route needs a login or an entry in `publicRoutes` (`routes_test.go`). Every account action passes `confirmed` (a passkey prompt bound to session, action and target).
 - Input errors of the store are `ErrInvalid` (`invalid(...)`): the API answers them with 400, everything else with 500.
