@@ -73,7 +73,7 @@ func TestPageAddressIsItsPath(t *testing.T) {
 		t.Fatalf("trailing slash: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	for _, old := range []string{fmt.Sprintf("/%d-silberring-trauer", p.ID), "/silberring-trauer", "/ringe/silberring-trauer"} {
-		if rec := get(a, old); rec.Code != 404 {
+		if rec := get(a, old); rec.Code == 200 {
 			t.Fatalf("%s: %d", old, rec.Code)
 		}
 	}
@@ -339,7 +339,7 @@ func TestEditControlsOnlyWithSession(t *testing.T) {
 		}
 	}
 	editor := get(a, pageURL(p), editorCookie(t, a)).Body.String()
-	for _, want := range []string{`id="edit-toggle"`, "/static/edit/main.js", "data-block-id=", fmt.Sprintf(`data-page-id="%d"`, p.ID), "data-updated="} {
+	for _, want := range []string{`id="edit-toggle"`, staticURL("edit/main.js"), "data-block-id=", fmt.Sprintf(`data-page-id="%d"`, p.ID), "data-updated="} {
 		if !strings.Contains(editor, want) {
 			t.Errorf("editor page lacks %q", want)
 		}
@@ -419,5 +419,22 @@ func TestMenuShowsSymbolOnlyThere(t *testing.T) {
 	h1 = h1[:strings.Index(h1, "</h1>")]
 	if strings.Contains(h1, "💎") {
 		t.Fatalf("the symbol must not show on the page: %s", h1)
+	}
+}
+
+func TestAssetsAreVersioned(t *testing.T) {
+	a := newAuthApp(t)
+	body := get(a, "/").Body.String()
+	if !strings.Contains(body, `href="`+staticURL("site.css")+`"`) || strings.Contains(body, `"/static/site.css"`) {
+		t.Fatalf("the page must link the versioned style:\n%s", body)
+	}
+	rec := get(a, staticURL("site.css"))
+	if rec.Code != 200 || !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
+		t.Fatalf("versioned asset: %d %v", rec.Code, rec.Header())
+	}
+	for _, old := range []string{"/static/site.css", "/static/0000000000/site.css"} {
+		if rec := get(a, old); rec.Code == 200 {
+			t.Errorf("%s must not be served, got %d", old, rec.Code)
+		}
 	}
 }

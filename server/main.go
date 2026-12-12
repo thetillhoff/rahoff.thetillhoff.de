@@ -99,7 +99,7 @@ func (a *App) routes() http.Handler {
 func (a *App) router() *router {
 	mux := &router{ServeMux: http.NewServeMux()}
 	mux.HandleFunc("GET /healthz", healthz)
-	mux.Handle("GET /static/", staticHandler())
+	mux.Handle("GET /static/{ver}/{file...}", staticHandler())
 	mux.HandleFunc("GET /robots.txt", robots)
 	mux.HandleFunc("GET /media/{id}/{file}", a.media)
 	mux.HandleFunc("GET /imprint", a.legal("imprint", "Impressum"))

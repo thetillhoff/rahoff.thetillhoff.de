@@ -384,10 +384,10 @@ func (a *App) sessionInfo(w http.ResponseWriter, r *http.Request) {
 
 const authPageHTML = `<!doctype html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><title>%s</title><link rel="stylesheet" href="/static/auth.css"></head>
+<meta name="robots" content="noindex"><title>%s</title><link rel="stylesheet" href="%s"></head>
 <body data-mode="%s"><main><h1>%s</h1><p id="text">%s</p>
 %s<p><button id="go" type="button">%s</button></p><p id="msg" role="alert"></p></main>
-<script src="/static/auth.js"></script></body></html>`
+<script src="%s"></script></body></html>`
 
 func (a *App) authPage(w http.ResponseWriter, r *http.Request, mode string) {
 	title, text, button := "Anmelden", "Mit dem Passkey anmelden.", "Mit Passkey anmelden"
@@ -399,5 +399,5 @@ func (a *App) authPage(w http.ResponseWriter, r *http.Request, mode string) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	fmt.Fprintf(w, authPageHTML, title, mode, title, text, field, button)
+	fmt.Fprintf(w, authPageHTML, title, staticURL("auth.css"), mode, title, text, field, button, staticURL("auth.js"))
 }

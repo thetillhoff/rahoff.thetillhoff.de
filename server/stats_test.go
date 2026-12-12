@@ -132,7 +132,7 @@ func TestOnlyPageViewsAreRecorded(t *testing.T) {
 	a := statsApp(t)
 	p := visible(t, a.store, 1, "werk", "Ring")
 	ph := uploadTestPhoto(t, a.store, p.ID, "gallery")
-	for _, path := range []string{fmt.Sprintf("/media/%d/800.webp", ph.ID), "/healthz", "/static/site.css", "/nope/nope", "/999-gibts-nicht", "/robots.txt"} {
+	for _, path := range []string{fmt.Sprintf("/media/%d/800.webp", ph.ID), "/healthz", staticURL("site.css"), "/nope/nope", "/999-gibts-nicht", "/robots.txt"} {
 		get(a, path)
 	}
 	if n := viewCount(t, a.store); n != 0 {

@@ -18,7 +18,7 @@ function loadAuth() {
   if (window.rahoffLogin) return Promise.resolve();
   authLoaded ??= new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = '/static/auth.js';
+    s.src = new URL('../auth.js', import.meta.url).href;
     s.onload = resolve;
     s.onerror = reject;
     document.head.append(s);

@@ -16,7 +16,7 @@ var templateFiles embed.FS
 
 var templates = func() map[string]*template.Template {
 	m := map[string]*template.Template{}
-	funcs := template.FuncMap{"table": func(head string, rows []CountRow) *tableData {
+	funcs := template.FuncMap{"static": staticURL, "table": func(head string, rows []CountRow) *tableData {
 		if len(rows) == 0 {
 			return nil
 		}

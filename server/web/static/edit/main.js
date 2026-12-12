@@ -131,7 +131,7 @@ async function enter() {
     localStorage.removeItem('rahoff:edit');
     return;
   }
-  await Promise.all([loadScript('/static/vendor/sortable.min.js'), loadScript('/static/vendor/cropper.min.js')]);
+  await Promise.all([loadScript(new URL('../vendor/sortable.min.js', import.meta.url).href), loadScript(new URL('../vendor/cropper.min.js', import.meta.url).href)]);
   document.execCommand('defaultParagraphSeparator', false, 'p');
   editing = true;
   document.body.classList.add('editing');

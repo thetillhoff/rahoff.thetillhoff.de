@@ -12,7 +12,7 @@ var publicRoutes = map[string]bool{
 	"GET /{$}":                           true,
 	"GET /{path...}":                     true,
 	"GET /healthz":                       true,
-	"GET /static/":                       true,
+	"GET /static/{ver}/{file...}":        true,
 	"GET /robots.txt":                    true,
 	"GET /media/{id}/{file}":             true, // checks visibility itself
 	"GET /imprint":                       true,

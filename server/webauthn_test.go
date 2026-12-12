@@ -84,7 +84,7 @@ func TestInvitePageServed(t *testing.T) {
 	a := newAuthApp(t)
 	rec := httptest.NewRecorder()
 	a.routes().ServeHTTP(rec, httptest.NewRequest("GET", "/invite", nil))
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "/static/auth.js") {
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), staticURL("auth.js")) {
 		t.Fatalf("%d", rec.Code)
 	}
 }

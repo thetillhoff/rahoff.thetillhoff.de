@@ -1,10 +1,13 @@
 package main
 
 import (
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"io/fs"
 	"mime"
 	"net/http"
+	"strings"
 )
 
 //go:embed web/static
@@ -20,14 +23,38 @@ func init() {
 	}
 }
 
+// assetVersion changes with every change of a static file. It is part of every asset address, so a cache
+// (a browser, or Cloudflare, which keeps assets for hours) can never pair a new page with an old script or style.
+var assetVersion = func() string {
+	sum := sha256.New()
+	fs.WalkDir(staticFiles, "web/static", func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			body, _ := staticFiles.ReadFile(path)
+			sum.Write([]byte(path))
+			sum.Write(body)
+		}
+		return nil
+	})
+	return hex.EncodeToString(sum.Sum(nil))[:10]
+}()
+
+// staticURL is the address of a static file. Relative imports inside a script resolve below the same version.
+func staticURL(file string) string { return "/static/" + assetVersion + "/" + file }
+
+// staticHandler serves GET /static/{ver}/{file...}. Another version is a 404: the files of an older build are gone.
 func staticHandler() http.Handler {
 	sub, err := fs.Sub(staticFiles, "web/static")
 	if err != nil {
 		panic(err)
 	}
-	files := http.StripPrefix("/static/", http.FileServer(http.FS(sub)))
+	files := http.FileServer(http.FS(sub))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-cache")
+		if r.PathValue("ver") != assetVersion {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		r.URL.Path = "/" + strings.TrimPrefix(r.PathValue("file"), "/")
 		files.ServeHTTP(w, r)
 	})
 }
