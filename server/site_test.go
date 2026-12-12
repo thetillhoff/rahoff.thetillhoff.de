@@ -438,3 +438,30 @@ func TestAssetsAreVersioned(t *testing.T) {
 		}
 	}
 }
+
+func TestHiddenNoticeNamesTheReason(t *testing.T) {
+	a := newAuthApp(t)
+	top := mk(t, a.store, 1, "category", "Oben")
+	mid := mk(t, a.store, top.ID, "category", "Mitte")
+	leaf := mk(t, a.store, mid.ID, "werk", "Blatt")
+	a.store.setVisible(bg, leaf.ID, true)
+	cookie := editorCookie(t, a)
+	body := get(a, pageURL(leaf), cookie).Body.String()
+	if !strings.Contains(body, `Die übergeordnete Seite <a href="`+mid.Path+`">Mitte</a> ist unsichtbar`) {
+		t.Fatalf("the nearest invisible parent must be named and linked:\n%s", body)
+	}
+	if strings.Contains(body, "Sie ist auf unsichtbar gestellt") {
+		t.Fatal("the page itself is visible")
+	}
+	a.store.setVisible(bg, mid.ID, true)
+	body = get(a, pageURL(leaf), cookie).Body.String()
+	if !strings.Contains(body, `<a href="`+top.Path+`">Oben</a> ist unsichtbar`) {
+		t.Fatalf("the next invisible parent must follow:\n%s", body)
+	}
+	a.store.setVisible(bg, top.ID, true)
+	a.store.setVisible(bg, leaf.ID, false)
+	body = get(a, pageURL(leaf), cookie).Body.String()
+	if !strings.Contains(body, "Sie ist auf unsichtbar gestellt") || strings.Contains(body, "übergeordnete Seite") {
+		t.Fatalf("own switch only:\n%s", body)
+	}
+}

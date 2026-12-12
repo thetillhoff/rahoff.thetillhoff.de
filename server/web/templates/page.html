@@ -31,7 +31,7 @@
 {{end}}{{end}}</div>{{end}}
 
 {{define "content"}}
-{{if .Hidden}}<p class="notice" role="status">Diese Seite ist unsichtbar. Besucher sehen sie nicht.</p>{{end}}
+{{if .Hidden}}<p class="notice" role="status">Diese Seite ist unsichtbar. Besucher sehen sie nicht.{{if .HiddenSelf}} Grund: Sie ist auf unsichtbar gestellt.{{end}}{{with .HiddenBy}} Grund: Die übergeordnete Seite <a href="{{.URL}}">{{.Title}}</a> ist unsichtbar.{{end}}</p>{{end}}
 {{if .Crumbs}}<nav class="crumbs" aria-label="Brotkrümel"><ol>{{range .Crumbs}}<li><a href="{{.URL}}">{{.Title}}</a></li>{{end}}</ol></nav>{{end}}
 <h1{{if .IsRoot}} class="sr-only"{{end}}>{{if .IsRoot}}RaHoff{{else}}{{.Page.Title}}{{end}}</h1>
 {{if .Empty}}<p class="empty-notice">Hier gibt es bisher noch keine Inhalte. Schau doch später nochmal vorbei!</p>{{end}}

@@ -94,7 +94,9 @@ type PageData struct {
 	IsRoot                bool
 	Blocks                []BlockView
 	Hidden                bool
-	Empty                 bool // a visible page without content: the page says so
+	HiddenSelf            bool      // the page itself is set to invisible
+	HiddenBy              *MenuItem // the nearest invisible page above it
+	Empty                 bool      // a visible page without content: the page says so
 	Mailto                template.URL
 	ContactEmail          string
 	Editor                bool

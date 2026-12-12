@@ -158,6 +158,15 @@ func (a *App) showPage(w http.ResponseWriter, r *http.Request, p Page) {
 		Page: &p, IsRoot: id == 1, Blocks: blocks, Hidden: !public, Empty: !anyFilled(blocks),
 		DocTitle: p.Title + " – RaHoff", Description: excerpt(blocks), NoIndex: !public,
 	}
+	if !public {
+		d.HiddenSelf = !p.Visible
+		for i := len(crumbs) - 1; i >= 0; i-- { // from the parent upwards: the nearest one is the first to change
+			if !crumbs[i].Visible {
+				d.HiddenBy = &MenuItem{URL: pagePath(crumbs[i]), Title: crumbs[i].Title}
+				break
+			}
+		}
+	}
 	if id == 1 {
 		d.DocTitle = "RaHoff"
 		d.Mailto = mailtoURL(a.cfg.ContactEmail, "Anfrage")
