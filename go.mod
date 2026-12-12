@@ -1,4 +1,4 @@
-module github.com/thetillhoff/rahoff.enforge.de
+module github.com/thetillhoff/rahoff.thetillhoff.de
 
 go 1.26.4
 
