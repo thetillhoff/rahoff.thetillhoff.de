@@ -37,6 +37,7 @@ make down
 - Fixed routes and template names are English (`/login`, `/invite`, `/imprint`, `/privacy`, `/edit/...`), only the text is German. The address of a page is its path of titles as entered (`/schmuck/ringe/eichenstein`), unique per level (`pages.path`, kept by `repath`). The first segment must not be a fixed route (`reservedTopSlugs` in `pages.go`: add a new top-level route there). An old address, also with an id, gives 404, with no redirect.
 - The content security policy forbids inline script and inline style. A value that varies per block (grid columns, alignment) comes from a class such as `grid--d3`, never from `style=`.
 - Every change of a page passes `requireLock` (a lock belongs to one login session). Every request that changes state passes `sameSiteOnly`. Tree changes also pass `checkSubtreeFree`.
+- Static files are served at `/static/<hash>/...` (`assetVersion`, template function `static`). Cloudflare keeps assets for hours whatever the origin sends, so an unversioned address pairs a new page with an old style: the gallery then shows as a plain list. A script reaches its siblings with relative imports or `import.meta.url`, never with `/static/...`.
 - Public photos are cached for one day, not as `immutable`: a CDN keeps a photo of a hidden page for that long. The origin answers 404 at once.
 - A new page starts hidden. A hidden page hides its subpages.
 - A page has a layout (`pages.layout`): `werk` (fixed blocks: photos, execution, description), `category` (fixed: text and the grid of subpages) or `free` (blocks in any order). Only the start page and categories take subpages. The API refuses to add, move or remove blocks of a fixed layout (`requireFreeLayout`), so every werk and category looks the same.
@@ -63,7 +64,7 @@ Each line: what, why, and what would reopen it. The design and plan documents ar
 - A page address is its path of titles, stored in `pages.path` with a unique index, not the page id: readable links, and the path itself proves that a name is unique per level. Cost: a rename or move rewrites the paths of the subtree, and old links break. Reopen if links must survive renames.
 - Changes save live, no publish step: simplest for a non-technical editor. Reopen if he wants to try a rearrangement and discard it.
 - Deleted pages, blocks and photos stay 30 days in the trash: he can undo a mistake himself, a backup restore needs the operator.
-- Text is stored as allowlisted HTML (`sanitize.go`), edited with the browser's `execCommand` and repaired by `tidy` (`richtext.js`); the editor sees the HTML read-only. Reopen an editor library if formatting faults come back.
+- Text is stored as allowlisted HTML (`sanitize.go`). The editor is a text field with the HTML, buttons that put tags around the selection, and a live preview (`richtext.js`; its tag list must match `allowedTags`). A visual editor (`execCommand`) added paragraphs around list items and was dropped. Reopen if the editor cannot work with tags.
 - Inquiries are a `mailto:` link: no mail setup and no stored form data.
 - Own server-side statistics, not Umami: Umami drops bots, and the visitor country comes from the Cloudflare header (the host runs through the Cloudflare proxy).
 - Passkeys require user verification: it worked with the same password manager on `manga-scraper`. Reopen if a device cannot sign in.

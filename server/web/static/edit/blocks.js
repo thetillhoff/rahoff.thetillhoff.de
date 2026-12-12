@@ -1,6 +1,6 @@
 // Edit controls for the blocks of a page: grid, card, banner and the shared block bar.
 
-import { $, $$, h, toast } from './ui.js';
+import { $, $$, h, toast, dialog } from './ui.js';
 import { api, upload } from './api.js';
 import { save } from './draft.js';
 import { enhanceText } from './richtext.js';
@@ -103,19 +103,50 @@ function enhanceCovers(section, ctx) {
     const pageId = Number(card.dataset.cardPage);
     const title = $('.card-title', card).textContent;
     const files = chooseFiles(false, async (picked) => {
-      if (!(await acquire(pageId))) return;
       const res = await uploadPhotos(ctx, picked, 'custom', pageId);
       if (!res?.photos.length) return;
-      try {
-        await api('PATCH', `/api/pages/${pageId}`, { cover_photo_id: res.photos[0].id });
-        toast('Titelbild gesetzt.');
-        await ctx.refresh();
-      } catch (err) { ctx.fail(err); }
+      await setCover(ctx, pageId, res.photos[0].id);
     });
-    const button = h('button', { type: 'button', class: 'button button--plain card-cover', 'aria-label': `Titelbild von ${title} ändern`, onclick: () => files.click() }, 'Titelbild ändern');
+    const button = h('button', { type: 'button', class: 'button button--plain card-cover', 'aria-label': `Titelbild von ${title} ändern`,
+      onclick: () => chooseCover(ctx, pageId, title, files) }, 'Titelbild ändern');
     card.parentElement.classList.add('has-cover-tool');
     card.after(button, files);
   }
+}
+
+async function setCover(ctx, pageId, photoId) {
+  try {
+    await api('PATCH', `/api/pages/${pageId}`, { cover_photo_id: photoId });
+    toast('Titelbild gesetzt.');
+    await ctx.refresh();
+  } catch (err) { ctx.fail(err); }
+}
+
+// chooseCover offers the photos that the page already has, and a new upload.
+async function chooseCover(ctx, pageId, title, files) {
+  if (!(await acquire(pageId))) return;
+  let data;
+  try { data = await api('GET', `/api/pages/${pageId}`); } catch (err) { ctx.fail(err); return; }
+  const own = data.photos.filter((p) => p.role === 'gallery');
+  const choices = own.map((p, i) => {
+    const input = h('input', { type: 'radio', name: 'cover', value: String(p.id) });
+    input.checked = p.id === data.page.cover_photo_id;
+    return h('label', { class: 'cover-choice' }, input, h('img', { src: p.thumb, alt: `Foto ${i + 1}`, loading: 'lazy' }));
+  });
+  const body = own.length
+    ? h('fieldset', { class: 'cover-choices' }, h('legend', {}, 'Ein vorhandenes Foto'), ...choices)
+    : h('p', { class: 'hint' }, 'Diese Seite hat noch keine eigenen Fotos.');
+  const v = await dialog({
+    title: `Titelbild von ${title}`, body, wide: true,
+    buttons: [
+      { label: 'Abbrechen', value: 'cancel', noValidate: true },
+      { label: 'Neues Foto hochladen …', value: 'upload', noValidate: true },
+      ...(own.length ? [{ label: 'Dieses Foto nehmen', value: 'pick', primary: true }] : []),
+    ],
+  });
+  if (v === 'upload') { files.click(); return; }
+  const picked = v === 'pick' && $('input[name=cover]:checked', body);
+  if (picked) await setCover(ctx, pageId, Number(picked.value));
 }
 
 async function removeBlock(section, ctx) {

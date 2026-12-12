@@ -79,7 +79,7 @@
 
     thumbs.forEach((a, i) => a.addEventListener('click', (e) => {
       e.preventDefault();
-      if (!editing()) select(i);
+      select(i);
     }));
     stage.addEventListener('click', (e) => {
       e.preventDefault();

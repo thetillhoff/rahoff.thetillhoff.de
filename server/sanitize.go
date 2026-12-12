@@ -6,6 +6,7 @@ import (
 	"golang.org/x/net/html"
 )
 
+// The preview in web/static/edit/richtext.js repeats this list.
 var allowedTags = map[string]bool{
 	"p": true, "br": true, "h2": true, "h3": true, "h4": true, "strong": true, "em": true, "u": true,
 	"ul": true, "ol": true, "li": true, "a": true,

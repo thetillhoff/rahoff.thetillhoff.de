@@ -46,7 +46,7 @@ async function diag(page) {
   check('edit mode starts and the page bar shows', (await page.locator('.page-bar').count()) === 1);
 
   // 3. edit text and see it saved
-  const prose = page.locator('.prose[contenteditable]').first();
+  const prose = page.locator('textarea.source-edit').first();
   await prose.click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type(' Zusatz-E2E');
@@ -98,7 +98,7 @@ async function diag(page) {
   await page.goto(BASE + '/schmuck/ringe/eichenstein');
   await page.waitForSelector('body.editing');
   await context.route('**/api/blocks/*', (route) => route.abort());
-  const text = page.locator('.prose[contenteditable]').first();
+  const text = page.locator('textarea.source-edit').first();
   await text.click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type(' OFFLINE-TEXT');
@@ -123,7 +123,7 @@ async function diag(page) {
 
   // 9. the login ends while editing: a passkey dialog, then the change saves
   page = page2;
-  const t2 = page.locator('.prose[contenteditable]').first();
+  const t2 = page.locator('textarea.source-edit').first();
   await t2.click();
   await page.keyboard.press('Control+End');
   await page.evaluate(() => fetch('/api/logout', { method: 'POST' }));
@@ -151,12 +151,13 @@ async function diag(page) {
   await page.click('dialog[open] button:has-text("Abbrechen")');
 
   // 11. a list is a block of its own, not part of a paragraph
-  const listText = page.locator('.prose[contenteditable]').first();
+  const listText = page.locator('textarea.source-edit').first();
   await listText.click();
   await page.keyboard.type('Liste');
   await page.locator('.text-tools button:has-text("Aufzählung")').first().click();
-  const listHTML = await listText.evaluate((e) => e.innerHTML);
+  const listHTML = await listText.inputValue();
   check('a list is not nested in a paragraph', /<ul>/.test(listHTML) && !/<p>\s*<ul>/.test(listHTML), listHTML);
+  check('the preview shows the list at once', (await page.locator('.prose.preview ul li').count()) >= 1);
 
   const real = errors.filter((e) => !/401|423/.test(e));
   check('no page errors', real.length === 0, real.join(' | '));
