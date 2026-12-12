@@ -155,7 +155,7 @@ func (a *App) showPage(w http.ResponseWriter, r *http.Request, p Page) {
 		return
 	}
 	d := PageData{
-		Page: &p, IsRoot: id == 1, Blocks: blocks, Hidden: !public,
+		Page: &p, IsRoot: id == 1, Blocks: blocks, Hidden: !public, Empty: !anyFilled(blocks),
 		DocTitle: p.Title + " – RaHoff", Description: excerpt(blocks), NoIndex: !public,
 	}
 	if id == 1 {

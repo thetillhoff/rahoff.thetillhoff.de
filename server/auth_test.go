@@ -144,7 +144,7 @@ func TestRemoveUserKillsSessionsAndLocks(t *testing.T) {
 	s := newTestStore(t)
 	u := newTestUser(t, s)
 	tok, sess, _ := s.newSession(bg, u.ID)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	s.db.Exec(`INSERT INTO locks(page_id, session_id, created_at) VALUES (?, ?, 0)`, p.ID, sess.ID)
 	if err := s.removeUser(bg, "rainer"); err != nil {
 		t.Fatal(err)

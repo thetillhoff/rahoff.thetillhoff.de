@@ -80,7 +80,7 @@ func idOr404(w http.ResponseWriter, r *http.Request) (int64, bool) {
 
 func pageJSON(p Page) map[string]any {
 	return map[string]any{
-		"id": p.ID, "parent_id": p.ParentID, "kind": p.Kind, "title": p.Title, "slug": p.Slug, "url": pagePath(p),
+		"id": p.ID, "parent_id": p.ParentID, "layout": p.Layout, "title": p.Title, "slug": p.Slug, "url": pagePath(p),
 		"position": p.Position, "visible": p.Visible, "cover_photo_id": p.CoverPhotoID, "updated_at": p.UpdatedAt,
 	}
 }
@@ -168,17 +168,13 @@ func (a *App) apiGetPage(w http.ResponseWriter, r *http.Request, _ Session) {
 func (a *App) apiCreatePage(w http.ResponseWriter, r *http.Request, _ Session) {
 	var in struct {
 		ParentID int64  `json:"parent_id"`
-		Kind     string `json:"kind"`
+		Layout   string `json:"layout"`
 		Title    string `json:"title"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	if in.Kind != "category" && in.Kind != "piece" {
-		a.fail(w, invalid("kind must be category or piece"))
-		return
-	}
-	p, err := a.store.createPage(r.Context(), in.ParentID, in.Kind, in.Title)
+	p, err := a.store.createPage(r.Context(), in.ParentID, in.Layout, in.Title)
 	if err != nil {
 		a.fail(w, err)
 		return
@@ -426,6 +422,10 @@ func (a *App) apiAddBlock(w http.ResponseWriter, r *http.Request, sess Session) 
 		a.fail(w, err)
 		return
 	}
+	if err := a.store.requireFreeLayout(ctx, id); err != nil {
+		a.fail(w, err)
+		return
+	}
 	if len(in.Data) == 0 {
 		in.Data = json.RawMessage(`{}`)
 	}
@@ -461,6 +461,12 @@ func (a *App) apiPatchBlock(w http.ResponseWriter, r *http.Request, sess Session
 	if err := a.store.requireLock(ctx, old.PageID, sess.ID); err != nil {
 		a.fail(w, err)
 		return
+	}
+	if old.Type != BlockText {
+		if err := a.store.requireFreeLayout(ctx, old.PageID); err != nil {
+			a.fail(w, err)
+			return
+		}
 	}
 	if err := a.validateBlockRefs(ctx, old.PageID, old.Type, in.Data); err != nil {
 		a.fail(w, err)
@@ -504,6 +510,10 @@ func (a *App) apiBlockOrder(w http.ResponseWriter, r *http.Request, sess Session
 		a.fail(w, err)
 		return
 	}
+	if err := a.store.requireFreeLayout(r.Context(), id); err != nil {
+		a.fail(w, err)
+		return
+	}
 	if err := a.store.reorderBlocks(r.Context(), id, in.IDs); err != nil {
 		a.fail(w, err)
 		return
@@ -519,6 +529,9 @@ func (a *App) apiDeleteBlock(w http.ResponseWriter, r *http.Request, sess Sessio
 	pageID, err := a.store.pageOf(r.Context(), "blocks", id)
 	if err == nil {
 		err = a.store.requireLock(r.Context(), pageID, sess.ID)
+	}
+	if err == nil {
+		err = a.store.requireFreeLayout(r.Context(), pageID)
 	}
 	if err == nil {
 		err = a.store.trashBlock(r.Context(), id)

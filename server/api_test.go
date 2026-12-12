@@ -49,7 +49,12 @@ func (e *apiEnv) call(tok, method, path string, body any) (*httptest.ResponseRec
 
 func (e *apiEnv) piece(title string) Page {
 	e.t.Helper()
-	return mk(e.t, e.a.store, 1, "piece", title)
+	return mk(e.t, e.a.store, 1, "werk", title)
+}
+
+func (e *apiEnv) free(title string) Page {
+	e.t.Helper()
+	return mk(e.t, e.a.store, 1, "free", title)
 }
 
 func (e *apiEnv) lock(p Page, s Session) {
@@ -107,14 +112,14 @@ func TestPatchPageTitleVisibleCover(t *testing.T) {
 
 func TestCreatePage(t *testing.T) {
 	e := newAPIEnv(t)
-	rec, body := e.call(e.aliceTok, "POST", "/api/pages", map[string]any{"parent_id": 1, "kind": "piece", "title": "Ring"})
+	rec, body := e.call(e.aliceTok, "POST", "/api/pages", map[string]any{"parent_id": 1, "layout": "werk", "title": "Ring"})
 	if rec.Code != 201 || body["visible"] != false || body["title"] != "Ring" {
 		t.Fatalf("%d %v", rec.Code, body)
 	}
-	if rec, _ := e.call(e.aliceTok, "POST", "/api/pages", map[string]any{"parent_id": 1, "kind": "wolke", "title": "X"}); rec.Code != 400 {
+	if rec, _ := e.call(e.aliceTok, "POST", "/api/pages", map[string]any{"parent_id": 1, "layout": "wolke", "title": "X"}); rec.Code != 400 {
 		t.Fatalf("bad kind: %d", rec.Code)
 	}
-	if rec, _ := e.call(e.aliceTok, "POST", "/api/pages", map[string]any{"parent_id": 99999, "kind": "piece", "title": "X"}); rec.Code != 404 {
+	if rec, _ := e.call(e.aliceTok, "POST", "/api/pages", map[string]any{"parent_id": 99999, "layout": "werk", "title": "X"}); rec.Code != 404 {
 		t.Fatalf("missing parent: %d", rec.Code)
 	}
 }
@@ -140,7 +145,7 @@ func TestMoveCycleIs400(t *testing.T) {
 func TestMoveBlockedByOtherSessionLockBelow(t *testing.T) {
 	e := newAPIEnv(t)
 	a := mk(t, e.a.store, 1, "category", "A")
-	child := mk(t, e.a.store, a.ID, "piece", "Kind")
+	child := mk(t, e.a.store, a.ID, "werk", "Kind")
 	e.lock(child, e.alice)
 	rec, body := e.call(e.bobTok, "POST", idPath("/api/pages/%d/move", a.ID), map[string]any{"parent_id": 1, "position": 0})
 	if rec.Code != 423 {
@@ -163,7 +168,7 @@ func TestDeleteRootIs400(t *testing.T) {
 func TestDeleteReturnsCountAndSubtreeListsPages(t *testing.T) {
 	e := newAPIEnv(t)
 	a := mk(t, e.a.store, 1, "category", "Ringe")
-	b := mk(t, e.a.store, a.ID, "piece", "Trauer")
+	b := mk(t, e.a.store, a.ID, "werk", "Trauer")
 	uploadTestPhoto(t, e.a.store, b.ID, "gallery")
 	uploadTestPhoto(t, e.a.store, b.ID, "gallery")
 	rec, body := e.call(e.aliceTok, "GET", idPath("/api/pages/%d/subtree", a.ID), nil)
@@ -186,7 +191,7 @@ func TestDeleteReturnsCountAndSubtreeListsPages(t *testing.T) {
 
 func TestBlockLifecycleAndSanitizing(t *testing.T) {
 	e := newAPIEnv(t)
-	p := e.piece("P")
+	p := e.free("P")
 	e.lock(p, e.alice)
 	rec, body := e.call(e.aliceTok, "POST", idPath("/api/pages/%d/blocks", p.ID),
 		map[string]any{"type": "text", "data": map[string]any{"html": "<p>x</p><script>y</script>"}})
@@ -346,7 +351,7 @@ func TestPhotoPatchOrderDelete(t *testing.T) {
 
 func TestReplacedCustomBannerPhotoGoesToTrash(t *testing.T) {
 	e := newAPIEnv(t)
-	p := e.piece("P")
+	p := e.free("P")
 	e.lock(p, e.alice)
 	c1 := uploadTestPhoto(t, e.a.store, p.ID, "custom")
 	c2 := uploadTestPhoto(t, e.a.store, p.ID, "custom")
@@ -401,14 +406,14 @@ func TestTrashListAndRestore(t *testing.T) {
 
 func TestRestoreBlockNeedsLock(t *testing.T) {
 	e := newAPIEnv(t)
-	p := e.piece("P")
+	p := e.free("P")
 	e.lock(p, e.alice)
 	bs, _ := e.a.store.blocks(bg, p.ID)
-	e.call(e.aliceTok, "DELETE", idPath("/api/blocks/%d", bs[1].ID), nil)
-	if rec, _ := e.call(e.bobTok, "POST", idPath("/api/trash/block/%d/restore", bs[1].ID), nil); rec.Code != 423 {
+	e.call(e.aliceTok, "DELETE", idPath("/api/blocks/%d", bs[0].ID), nil)
+	if rec, _ := e.call(e.bobTok, "POST", idPath("/api/trash/block/%d/restore", bs[0].ID), nil); rec.Code != 423 {
 		t.Fatalf("bob %d", rec.Code)
 	}
-	if rec, _ := e.call(e.aliceTok, "POST", idPath("/api/trash/block/%d/restore", bs[1].ID), nil); rec.Code != 200 {
+	if rec, _ := e.call(e.aliceTok, "POST", idPath("/api/trash/block/%d/restore", bs[0].ID), nil); rec.Code != 200 {
 		t.Fatalf("alice %d", rec.Code)
 	}
 }
@@ -433,7 +438,7 @@ func TestGetPageReturnsBlocksAndPhotos(t *testing.T) {
 	p := e.piece("P")
 	uploadTestPhoto(t, e.a.store, p.ID, "gallery")
 	rec, body := e.call(e.aliceTok, "GET", idPath("/api/pages/%d", p.ID), nil)
-	if rec.Code != 200 || len(body["blocks"].([]any)) != 2 || len(body["photos"].([]any)) != 1 || body["page"].(map[string]any)["updated_at"] == nil {
+	if rec.Code != 200 || len(body["blocks"].([]any)) != 3 || len(body["photos"].([]any)) != 1 || body["page"].(map[string]any)["updated_at"] == nil {
 		t.Fatalf("%d %v", rec.Code, body)
 	}
 }
@@ -446,5 +451,33 @@ func TestAPIRequiresLogin(t *testing.T) {
 		if rec.Code != 401 {
 			t.Errorf("%s: %d", path, rec.Code)
 		}
+	}
+}
+
+func TestFixedLayoutsRefuseBlockStructureChanges(t *testing.T) {
+	e := newAPIEnv(t)
+	w := e.piece("Werk")
+	e.lock(w, e.alice)
+	bs, _ := e.a.store.blocks(bg, w.ID)
+	if rec, _ := e.call(e.aliceTok, "POST", idPath("/api/pages/%d/blocks", w.ID), map[string]any{"type": "text"}); rec.Code != 400 {
+		t.Fatalf("add: %d", rec.Code)
+	}
+	if rec, _ := e.call(e.aliceTok, "DELETE", idPath("/api/blocks/%d", bs[1].ID), nil); rec.Code != 400 {
+		t.Fatalf("delete: %d", rec.Code)
+	}
+	if rec, _ := e.call(e.aliceTok, "POST", idPath("/api/pages/%d/blocks/order", w.ID), map[string]any{"ids": []int64{bs[2].ID, bs[1].ID, bs[0].ID}}); rec.Code != 400 {
+		t.Fatalf("order: %d", rec.Code)
+	}
+	if rec, _ := e.call(e.aliceTok, "PATCH", idPath("/api/blocks/%d", bs[1].ID), map[string]any{"data": map[string]any{"html": "<p>ok</p>"}}); rec.Code != 200 {
+		t.Fatalf("text change: %d", rec.Code)
+	}
+	cat := mk(t, e.a.store, 1, "category", "Kat")
+	e.lock(cat, e.alice)
+	cb, _ := e.a.store.blocks(bg, cat.ID)
+	if rec, _ := e.call(e.aliceTok, "PATCH", idPath("/api/blocks/%d", cb[1].ID), map[string]any{"data": map[string]any{"desktop": 2}}); rec.Code != 400 {
+		t.Fatalf("grid of a category: %d", rec.Code)
+	}
+	if rec, _ := e.call(e.aliceTok, "POST", "/api/pages", map[string]any{"parent_id": w.ID, "layout": "werk", "title": "X"}); rec.Code != 400 {
+		t.Fatalf("subpage below a werk: %d", rec.Code)
 	}
 }

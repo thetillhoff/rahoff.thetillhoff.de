@@ -12,7 +12,7 @@ import (
 // seedPhoto inserts a page and a photo row directly and returns the photo id.
 func seedPhoto(t *testing.T, s *Store) int64 {
 	t.Helper()
-	res, err := s.db.Exec(`INSERT INTO pages(parent_id, kind, title, slug, position, updated_at) VALUES (1, 'piece', 'T', 't', 0, 0)`)
+	res, err := s.db.Exec(`INSERT INTO pages(parent_id, layout, title, slug, path, position, updated_at) VALUES (1, 'werk', 'T', 't', '/t', 0, 0)`)
 	if err != nil {
 		t.Fatal(err)
 	}

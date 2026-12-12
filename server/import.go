@@ -57,7 +57,7 @@ func (s *Store) importLegacy(ctx context.Context, content fs.FS) error {
 	}
 
 	category := func(parent int64, title string, visible bool) (Page, error) {
-		p, err := s.createPage(ctx, parent, "category", title)
+		p, err := s.createPage(ctx, parent, LayoutCategory, title)
 		if err != nil {
 			return p, err
 		}
@@ -98,7 +98,7 @@ func (s *Store) importLegacy(ctx context.Context, content fs.FS) error {
 }
 
 func (s *Store) importRing(ctx context.Context, content fs.FS, parent int64, r legacyRing) error {
-	p, err := s.createPage(ctx, parent, "piece", r.Title)
+	p, err := s.createPage(ctx, parent, LayoutWerk, r.Title)
 	if err != nil {
 		return err
 	}
@@ -113,29 +113,28 @@ func (s *Store) importRing(ctx context.Context, content fs.FS, parent int64, r l
 			return err
 		}
 	}
-	var text strings.Builder
+	var execution, description strings.Builder
 	if len(r.Properties) > 0 {
-		text.WriteString("<h2>Abgebildete Ausführung</h2><ul>")
+		execution.WriteString("<ul>")
 		for _, prop := range r.Properties {
-			text.WriteString("<li>" + html.EscapeString(prop) + "</li>")
+			execution.WriteString("<li>" + html.EscapeString(prop) + "</li>")
 		}
-		text.WriteString("</ul>")
+		execution.WriteString("</ul>")
 	}
-	if len(r.Paragraphs) > 0 {
-		text.WriteString("<h2>Beschreibung</h2>")
-		for _, para := range r.Paragraphs {
-			text.WriteString("<p>" + html.EscapeString(para) + "</p>")
-		}
+	for _, para := range r.Paragraphs {
+		description.WriteString("<p>" + html.EscapeString(para) + "</p>")
 	}
 	blocks, err := s.blocks(ctx, p.ID)
 	if err != nil {
 		return err
 	}
+	texts := []string{execution.String(), description.String()}
 	for _, b := range blocks {
 		if b.Type == BlockText {
-			if err := s.updateBlock(ctx, b.ID, TextData{HTML: text.String()}); err != nil {
+			if err := s.updateBlock(ctx, b.ID, TextData{HTML: texts[0]}); err != nil {
 				return err
 			}
+			texts = texts[1:]
 		}
 	}
 	return s.setVisible(ctx, p.ID, true)

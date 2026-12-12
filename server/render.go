@@ -44,6 +44,42 @@ type BlockView struct {
 	Card    *CardView
 }
 
+// Filled is true when the block shows something to a visitor.
+func (b BlockView) Filled() bool {
+	switch b.Type {
+	case BlockBanner:
+		return b.Banner != nil
+	case BlockText:
+		return hasText(string(b.Text))
+	case BlockPhotos:
+		return len(b.Photos) > 0
+	case BlockGrid:
+		return b.Grid != nil && (len(b.Grid.Cards) > 0 || len(b.Grid.Photos) > 0)
+	case BlockCard:
+		return b.Card != nil
+	}
+	return false
+}
+
+func hasText(markup string) bool {
+	z := html.NewTokenizer(strings.NewReader(markup))
+	for tt := z.Next(); tt != html.ErrorToken; tt = z.Next() {
+		if tt == html.TextToken && strings.TrimSpace(string(z.Text())) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func anyFilled(blocks []BlockView) bool {
+	for _, b := range blocks {
+		if b.Filled() {
+			return true
+		}
+	}
+	return false
+}
+
 type MenuItem struct {
 	URL, Title string
 	Current    bool
@@ -58,6 +94,7 @@ type PageData struct {
 	IsRoot                bool
 	Blocks                []BlockView
 	Hidden                bool
+	Empty                 bool // a visible page without content: the page says so
 	Mailto                template.URL
 	ContactEmail          string
 	Editor                bool
@@ -159,7 +196,7 @@ func (s *Store) coverView(ctx context.Context, p Page, depth int, sizes string) 
 			return pv, err
 		}
 	}
-	if p.Kind == "category" && depth < 3 {
+	if p.Layout == LayoutCategory && depth < 3 {
 		kids, err := s.children(ctx, p.ID, false)
 		if err != nil {
 			return nil, err
@@ -180,7 +217,7 @@ func (s *Store) countPieces(ctx context.Context, p Page) (int, error) {
 	}
 	n := 0
 	for _, k := range kids {
-		if k.Kind == "piece" {
+		if k.Layout == LayoutWerk {
 			n++
 			continue
 		}
@@ -199,7 +236,7 @@ func (s *Store) cardView(ctx context.Context, p Page, sizes string) (CardView, e
 	if c.Cover, err = s.coverView(ctx, p, 0, sizes); err != nil {
 		return c, err
 	}
-	if p.Kind == "category" {
+	if p.Layout == LayoutCategory {
 		n, err := s.countPieces(ctx, p)
 		if err != nil {
 			return c, err

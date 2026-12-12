@@ -41,7 +41,7 @@ func TestImportCreatesTree(t *testing.T) {
 		t.Fatalf("%d rings", len(rings))
 	}
 	for _, r := range rings {
-		if !r.Visible || r.Kind != "piece" {
+		if !r.Visible || r.Layout != "werk" {
 			t.Errorf("%+v", r)
 		}
 	}
@@ -70,7 +70,7 @@ func TestImportedRingHasTextAndPhotos(t *testing.T) {
 		if b.Type == BlockText {
 			var d TextData
 			json.Unmarshal(b.Data, &d)
-			text = d.HTML
+			text += d.HTML
 		}
 	}
 	if !strings.Contains(text, "Massives Silber") || !strings.Contains(text, "<ul>") || !strings.Contains(text, "Trauer") {
@@ -104,7 +104,7 @@ func TestImportStartPageHasGreetingAndGrid(t *testing.T) {
 
 func TestImportRefusesNonEmptyDatabase(t *testing.T) {
 	s := newTestStore(t)
-	mk(t, s, 1, "piece", "Schon da")
+	mk(t, s, 1, "werk", "Schon da")
 	if err := s.importLegacy(context.Background(), legacyContent()); err == nil {
 		t.Fatal("want error")
 	}

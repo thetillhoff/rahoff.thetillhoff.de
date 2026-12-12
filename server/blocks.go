@@ -51,11 +51,16 @@ type CardData struct {
 }
 
 // defaultBlocks are the blocks of a new page. The data is normalised on insert.
-func defaultBlocks(kind string) []Block {
-	if kind == "category" {
-		return []Block{{Type: BlockText, Data: json.RawMessage(`{}`)}, {Type: BlockGrid, Data: json.RawMessage(`{}`)}}
+// A werk has the blocks photos, execution (text), description (text), in this order. A category has text and a grid of its subpages.
+func defaultBlocks(layout string) []Block {
+	empty := json.RawMessage(`{}`)
+	switch layout {
+	case LayoutCategory:
+		return []Block{{Type: BlockText, Data: empty}, {Type: BlockGrid, Data: empty}}
+	case LayoutWerk:
+		return []Block{{Type: BlockPhotos, Data: empty}, {Type: BlockText, Data: empty}, {Type: BlockText, Data: empty}}
 	}
-	return []Block{{Type: BlockPhotos, Data: json.RawMessage(`{}`)}, {Type: BlockText, Data: json.RawMessage(`{}`)}}
+	return []Block{{Type: BlockText, Data: empty}}
 }
 
 // normalizeBlockData decodes strictly, fills defaults, validates, and returns the canonical JSON.

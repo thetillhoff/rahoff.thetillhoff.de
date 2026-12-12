@@ -19,8 +19,8 @@ func advance(s *Store, d time.Duration) {
 func TestTrashPageTakesSubtreeAndCounts(t *testing.T) {
 	s := newTestStore(t)
 	a := mk(t, s, 1, "category", "A")
-	b := mk(t, s, a.ID, "piece", "B")
-	mk(t, s, a.ID, "piece", "C")
+	b := mk(t, s, a.ID, "werk", "B")
+	mk(t, s, a.ID, "werk", "C")
 	s.setVisible(bg, a.ID, true)
 	s.setVisible(bg, b.ID, true)
 	n, err := s.trashPage(bg, a.ID)
@@ -45,8 +45,8 @@ func TestTrashRootRefused(t *testing.T) {
 
 func TestTrashPageKeepsPositionsDense(t *testing.T) {
 	s := newTestStore(t)
-	a := mk(t, s, 1, "piece", "A")
-	mk(t, s, 1, "piece", "B")
+	a := mk(t, s, 1, "werk", "A")
+	mk(t, s, 1, "werk", "B")
 	s.trashPage(bg, a.ID)
 	kids, _ := s.children(bg, 1, true)
 	if len(kids) != 1 || kids[0].Position != 0 {
@@ -58,7 +58,7 @@ func TestRestorePageUnderOldParentWithSubtree(t *testing.T) {
 	s := newTestStore(t)
 	a := mk(t, s, 1, "category", "A")
 	b := mk(t, s, a.ID, "category", "B")
-	c := mk(t, s, b.ID, "piece", "C")
+	c := mk(t, s, b.ID, "werk", "C")
 	s.setVisible(bg, a.ID, true)
 	if _, err := s.trashPage(bg, b.ID); err != nil {
 		t.Fatal(err)
@@ -78,7 +78,7 @@ func TestRestorePageUnderOldParentWithSubtree(t *testing.T) {
 func TestRestorePageWhenParentTrashedOrGone(t *testing.T) {
 	s := newTestStore(t)
 	a := mk(t, s, 1, "category", "A")
-	b := mk(t, s, a.ID, "piece", "B")
+	b := mk(t, s, a.ID, "werk", "B")
 	s.setVisible(bg, b.ID, true)
 	s.trashPage(bg, b.ID)
 	advance(s, time.Hour)
@@ -92,7 +92,7 @@ func TestRestorePageWhenParentTrashedOrGone(t *testing.T) {
 	}
 
 	c := mk(t, s, 1, "category", "C")
-	d := mk(t, s, c.ID, "piece", "D")
+	d := mk(t, s, c.ID, "werk", "D")
 	s.trashPage(bg, d.ID)
 	if _, err := s.db.Exec(`DELETE FROM pages WHERE id = ?`, c.ID); err != nil {
 		t.Fatal(err)
@@ -108,13 +108,15 @@ func TestRestorePageWhenParentTrashedOrGone(t *testing.T) {
 
 func TestRestoreBlockBringsPhotos(t *testing.T) {
 	s := newTestStore(t)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "free", "P")
+	photosBlock, err := s.addBlock(bg, p.ID, BlockPhotos, PhotosData{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	a := uploadTestPhoto(t, s, p.ID, "gallery")
 	b := uploadTestPhoto(t, s, p.ID, "gallery")
 	other := uploadTestPhoto(t, s, p.ID, "gallery")
 	s.trashPhoto(bg, other.ID) // trashed on its own: must stay in the trash
-	bs, _ := s.blocks(bg, p.ID)
-	photosBlock := bs[0]
 	if err := s.trashBlock(bg, photosBlock.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -139,14 +141,14 @@ func TestRestoreBlockBringsPhotos(t *testing.T) {
 		t.Fatal("a photo that was trashed on its own must stay in the trash")
 	}
 	again, _ := s.blocks(bg, p.ID)
-	if len(again) != 2 || again[0].Type != BlockPhotos {
+	if len(again) != 2 || again[1].Type != BlockPhotos {
 		t.Fatalf("block order after restore: %+v", again)
 	}
 }
 
 func TestTrashBannerWithCustomPhoto(t *testing.T) {
 	s := newTestStore(t)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "free", "P")
 	custom := uploadTestPhoto(t, s, p.ID, "custom")
 	b, err := s.addBlock(bg, p.ID, BlockBanner, BannerData{PhotoID: custom.ID})
 	if err != nil {
@@ -168,7 +170,7 @@ func TestTrashBannerWithCustomPhoto(t *testing.T) {
 
 func TestTrashPhotoClearsCoverAndBanner(t *testing.T) {
 	s := newTestStore(t)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	ph := uploadTestPhoto(t, s, p.ID, "gallery")
 	s.setCover(bg, p.ID, ph.ID)
 	b, _ := s.addBlock(bg, p.ID, BlockBanner, BannerData{PhotoID: ph.ID})
@@ -194,7 +196,7 @@ func TestTrashPhotoClearsCoverAndBanner(t *testing.T) {
 func TestTrashListShowsOneItemPerAction(t *testing.T) {
 	s := newTestStore(t)
 	a := mk(t, s, 1, "category", "A")
-	mk(t, s, a.ID, "piece", "B")
+	mk(t, s, a.ID, "werk", "B")
 	s.trashPage(bg, a.ID)
 	items, err := s.trash(bg)
 	if err != nil {
@@ -210,7 +212,7 @@ func TestTrashListShowsOneItemPerAction(t *testing.T) {
 
 func TestRestoreRefusesBlockOfTrashedPage(t *testing.T) {
 	s := newTestStore(t)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	bs, _ := s.blocks(bg, p.ID)
 	s.trashBlock(bg, bs[1].ID)
 	s.trashPage(bg, p.ID)
@@ -234,7 +236,7 @@ func fileCount(t *testing.T, s *Store) int {
 
 func TestSweepRemovesAfter30Days(t *testing.T) {
 	s := newTestStore(t)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	ph := uploadTestPhoto(t, s, p.ID, "gallery")
 	var path string
 	s.db.QueryRow(`SELECT path FROM files WHERE photo_id = ? AND width = 0`, ph.ID).Scan(&path)
@@ -267,7 +269,7 @@ func TestSweepRemovesAfter30Days(t *testing.T) {
 
 func TestSweepPurgesSingleTrashedPhoto(t *testing.T) {
 	s := newTestStore(t)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	keep := uploadTestPhoto(t, s, p.ID, "gallery")
 	drop := uploadTestPhoto(t, s, p.ID, "gallery")
 	s.trashPhoto(bg, drop.ID)
@@ -290,7 +292,7 @@ func TestSweepPurgesSingleTrashedPhoto(t *testing.T) {
 
 func TestSweepSurvivesMissingFile(t *testing.T) {
 	s := newTestStore(t)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	ph := uploadTestPhoto(t, s, p.ID, "gallery")
 	var path string
 	s.db.QueryRow(`SELECT path FROM files WHERE photo_id = ? AND width = 0`, ph.ID).Scan(&path)

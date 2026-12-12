@@ -38,6 +38,8 @@ make down
 - Every change of a page passes `requireLock` (a lock belongs to one login session). Every request that changes state passes `sameSiteOnly`. Tree changes also pass `checkSubtreeFree`.
 - Public photos are cached for one day, not as `immutable`: a CDN keeps a photo of a hidden page for that long. The origin answers 404 at once.
 - A new page starts hidden. A hidden page hides its subpages.
+- A page has a layout (`pages.layout`): `werk` (fixed blocks: photos, execution, description), `category` (fixed: text and the grid of subpages) or `free` (blocks in any order). Only the start page and categories take subpages. The API refuses to add, move or remove blocks of a fixed layout (`requireFreeLayout`), so every werk and category looks the same.
+- A visible page without content shows "Hier gibt es bisher noch keine Inhalte..." under the heading (`BlockView.Filled`). Edit mode hides it.
 - A new route needs a login or an entry in `publicRoutes` (`routes_test.go`). Every account action passes `confirmed` (a passkey prompt bound to session, action and target).
 - Input errors of the store are `ErrInvalid` (`invalid(...)`): the API answers them with 400, everything else with 500.
 - Server-side views are counted only for public pages and not for logged-in users. The IP address is never stored.
@@ -55,6 +57,7 @@ Each line: what, why, and what would reopen it. The design and plan documents ar
 - The invite token follows `#` in the link and travels only in a request body. Never put it in a path, query or log line.
 - Account rules follow the auth guide of the `microservice-architecture` skill.
 - A public (https) origin accepts only requests whose last `X-Forwarded-For` entry is a Cloudflare address (`upstream.go`), so `CF-Connecting-IP` is trustworthy. The list of ranges is copied by hand: if visitors of one region get 403, compare it with cloudflare.com/ips. Reopen if the site leaves Cloudflare.
+- Fixed layouts for werke and categories, free layout on request: the editor cannot break the look of a page, and all pages of one kind feel the same. Reopen if he needs a different arrangement of a werk.
 - A page address is its path of titles, stored in `pages.path` with a unique index, not the page id: readable links, and the path itself proves that a name is unique per level. Cost: a rename or move rewrites the paths of the subtree, and old links break. Reopen if links must survive renames.
 - Changes save live, no publish step: simplest for a non-technical editor. Reopen if he wants to try a rearrangement and discard it.
 - Deleted pages, blocks and photos stay 30 days in the trash: he can undo a mistake himself, a backup restore needs the operator.

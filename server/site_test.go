@@ -62,7 +62,7 @@ func TestPageAddressIsItsPath(t *testing.T) {
 	a := newAuthApp(t)
 	schmuck := visible(t, a.store, 1, "category", "Schmuck")
 	ringe := visible(t, a.store, schmuck.ID, "category", "Ringe")
-	p := visible(t, a.store, ringe.ID, "piece", "Silberring Trauer")
+	p := visible(t, a.store, ringe.ID, "werk", "Silberring Trauer")
 	if p.Path != "/schmuck/ringe/silberring-trauer" {
 		t.Fatalf("path %q", p.Path)
 	}
@@ -81,7 +81,7 @@ func TestPageAddressIsItsPath(t *testing.T) {
 
 func TestHiddenPageIs404ForVisitor(t *testing.T) {
 	a := newAuthApp(t)
-	p := mk(t, a.store, 1, "piece", "Geheim")
+	p := mk(t, a.store, 1, "werk", "Geheim")
 	if rec := get(a, pageURL(p)); rec.Code != 404 || !strings.Contains(rec.Body.String(), "Seite nicht gefunden") {
 		t.Fatalf("%d", rec.Code)
 	}
@@ -90,7 +90,7 @@ func TestHiddenPageIs404ForVisitor(t *testing.T) {
 func TestHiddenParentHidesChildDirectURL(t *testing.T) {
 	a := newAuthApp(t)
 	parent := mk(t, a.store, 1, "category", "Eltern")
-	child := visible(t, a.store, parent.ID, "piece", "Kind")
+	child := visible(t, a.store, parent.ID, "werk", "Kind")
 	if rec := get(a, pageURL(child)); rec.Code != 404 {
 		t.Fatalf("child of hidden parent: %d", rec.Code)
 	}
@@ -98,7 +98,7 @@ func TestHiddenParentHidesChildDirectURL(t *testing.T) {
 
 func TestHiddenPageVisibleForEditor(t *testing.T) {
 	a := newAuthApp(t)
-	p := mk(t, a.store, 1, "piece", "Geheim")
+	p := mk(t, a.store, 1, "werk", "Geheim")
 	rec := get(a, pageURL(p), editorCookie(t, a))
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "unsichtbar") {
 		t.Fatalf("%d", rec.Code)
@@ -107,7 +107,7 @@ func TestHiddenPageVisibleForEditor(t *testing.T) {
 
 func TestTrashedPageIs404ForEditor(t *testing.T) {
 	a := newAuthApp(t)
-	p := visible(t, a.store, 1, "piece", "Weg")
+	p := visible(t, a.store, 1, "werk", "Weg")
 	a.store.trashPage(bg, p.ID)
 	if rec := get(a, pageURL(p), editorCookie(t, a)); rec.Code != 404 {
 		t.Fatalf("%d", rec.Code)
@@ -131,7 +131,7 @@ func TestGridRespectsColumnsAndAlign(t *testing.T) {
 	if err := a.store.updateBlock(bg, bs[1].ID, GridData{Desktop: 4, Phone: 1, Align: "center", Source: "children"}); err != nil {
 		t.Fatal(err)
 	}
-	visible(t, a.store, cat.ID, "piece", "Eins")
+	visible(t, a.store, cat.ID, "werk", "Eins")
 	body := get(a, pageURL(cat)).Body.String()
 	for _, class := range []string{"grid--d4", "grid--p1", "grid--center"} {
 		if !strings.Contains(body, class) {
@@ -144,9 +144,9 @@ func TestGridListsVisibleChildrenWithCount(t *testing.T) {
 	a := newAuthApp(t)
 	cat := visible(t, a.store, 1, "category", "Ringe")
 	sub := visible(t, a.store, cat.ID, "category", "Silber")
-	visible(t, a.store, sub.ID, "piece", "Ring A")
-	visible(t, a.store, sub.ID, "piece", "Ring B")
-	mk(t, a.store, sub.ID, "piece", "Ring versteckt")
+	visible(t, a.store, sub.ID, "werk", "Ring A")
+	visible(t, a.store, sub.ID, "werk", "Ring B")
+	mk(t, a.store, sub.ID, "werk", "Ring versteckt")
 	body := get(a, pageURL(cat)).Body.String()
 	if !strings.Contains(body, `href="`+pageURL(sub)+`"`) {
 		t.Fatalf("child card missing:\n%s", body)
@@ -162,7 +162,7 @@ func TestGridListsVisibleChildrenWithCount(t *testing.T) {
 func TestGridShowsHiddenPagesToEditorsOnly(t *testing.T) {
 	a := newAuthApp(t)
 	cat := visible(t, a.store, 1, "category", "Ringe")
-	mk(t, a.store, cat.ID, "piece", "Entwurf")
+	mk(t, a.store, cat.ID, "werk", "Entwurf")
 	if body := get(a, pageURL(cat), editorCookie(t, a)).Body.String(); !strings.Contains(body, `class="card-hidden"`) {
 		t.Fatalf("editor must see the hidden card:\n%s", body)
 	}
@@ -173,8 +173,8 @@ func TestGridShowsHiddenPagesToEditorsOnly(t *testing.T) {
 
 func TestPickedGridAndCard(t *testing.T) {
 	a := newAuthApp(t)
-	one := visible(t, a.store, 1, "piece", "Eins")
-	two := mk(t, a.store, 1, "piece", "Versteckt")
+	one := visible(t, a.store, 1, "werk", "Eins")
+	two := mk(t, a.store, 1, "werk", "Versteckt")
 	root := 1
 	bs, _ := a.store.blocks(bg, int64(root))
 	var textID int64
@@ -201,7 +201,7 @@ func TestPickedGridAndCard(t *testing.T) {
 
 func TestMailtoSubjectEncoded(t *testing.T) {
 	a := newAuthApp(t)
-	p := visible(t, a.store, 1, "piece", "Ring & Co")
+	p := visible(t, a.store, 1, "werk", "Ring & Co")
 	body := get(a, pageURL(p)).Body.String()
 	if !strings.Contains(body, "subject=Anfrage%3A%20Ring%20%26%20Co") {
 		t.Fatalf("mailto subject:\n%s", body)
@@ -210,7 +210,7 @@ func TestMailtoSubjectEncoded(t *testing.T) {
 
 func TestTextBlockSanitizedOnRender(t *testing.T) {
 	a := newAuthApp(t)
-	p := visible(t, a.store, 1, "piece", "Text")
+	p := visible(t, a.store, 1, "werk", "Text")
 	bs, _ := a.store.blocks(bg, p.ID)
 	// A value that bypassed validation, for example from an older version of the program.
 	if _, err := a.store.db.Exec(`UPDATE blocks SET data = ? WHERE id = ?`, `{"html":"<p>ok</p><script>alert(1)</script><img src=x onerror=y>"}`, bs[1].ID); err != nil {
@@ -246,7 +246,7 @@ func TestSecurityHeaders(t *testing.T) {
 
 func TestMediaCacheAndVisibility(t *testing.T) {
 	a := newAuthApp(t)
-	p := visible(t, a.store, 1, "piece", "Foto")
+	p := visible(t, a.store, 1, "werk", "Foto")
 	ph := uploadTestPhoto(t, a.store, p.ID, "gallery")
 	url := fmt.Sprintf("/media/%d/800.webp", ph.ID)
 	rec := get(a, url)
@@ -270,7 +270,7 @@ func TestMediaCacheAndVisibility(t *testing.T) {
 
 func TestImageHasSizeSrcsetAndAlt(t *testing.T) {
 	a := newAuthApp(t)
-	p := visible(t, a.store, 1, "piece", "Foto")
+	p := visible(t, a.store, 1, "werk", "Foto")
 	uploadTestPhoto(t, a.store, p.ID, "gallery")
 	body := get(a, pageURL(p)).Body.String()
 	img := regexp.MustCompile(`<img[^>]+>`).FindAllString(body, -1)
@@ -331,7 +331,7 @@ func TestPagesCarryLangAndViewport(t *testing.T) {
 
 func TestEditControlsOnlyWithSession(t *testing.T) {
 	a := newAuthApp(t)
-	p := visible(t, a.store, 1, "piece", "Ring")
+	p := visible(t, a.store, 1, "werk", "Ring")
 	visitor := get(a, pageURL(p)).Body.String()
 	for _, hidden := range []string{"edit-toggle", "edit/main.js", "data-block-id", "data-page-id"} {
 		if strings.Contains(visitor, hidden) {
@@ -348,7 +348,7 @@ func TestEditControlsOnlyWithSession(t *testing.T) {
 
 func TestMediaSourceOnlyForEditors(t *testing.T) {
 	a := newAuthApp(t)
-	p := visible(t, a.store, 1, "piece", "Foto")
+	p := visible(t, a.store, 1, "werk", "Foto")
 	ph := uploadTestPhoto(t, a.store, p.ID, "gallery")
 	url := fmt.Sprintf("/media/%d/src.webp", ph.ID)
 	if rec := get(a, url); rec.Code != 404 {
@@ -376,7 +376,7 @@ func TestToolPagesNeedLogin(t *testing.T) {
 
 func TestGalleryShowsFirstPhotoInStageAndAllAsThumbnails(t *testing.T) {
 	a := newAuthApp(t)
-	p := visible(t, a.store, 1, "piece", "Foto")
+	p := visible(t, a.store, 1, "werk", "Foto")
 	first := uploadTestPhoto(t, a.store, p.ID, "gallery")
 	uploadTestPhoto(t, a.store, p.ID, "gallery")
 	body := get(a, pageURL(p)).Body.String()
@@ -387,5 +387,21 @@ func TestGalleryShowsFirstPhotoInStageAndAllAsThumbnails(t *testing.T) {
 	}
 	if n := strings.Count(body, `data-srcset=`); n != 2 {
 		t.Fatalf("%d thumbnails, want 2", n)
+	}
+}
+
+func TestEmptyVisiblePageSaysSo(t *testing.T) {
+	a := newAuthApp(t)
+	const notice = "Hier gibt es bisher noch keine Inhalte."
+	p := visible(t, a.store, 1, "werk", "Leer")
+	if body := get(a, pageURL(p)).Body.String(); !strings.Contains(body, notice) {
+		t.Fatalf("an empty page must say so:\n%s", body)
+	}
+	bs, _ := a.store.blocks(bg, p.ID)
+	if err := a.store.updateBlock(bg, bs[2].ID, TextData{HTML: "<p>Text</p>"}); err != nil {
+		t.Fatal(err)
+	}
+	if body := get(a, pageURL(p)).Body.String(); strings.Contains(body, notice) {
+		t.Fatal("a page with text must not say it is empty")
 	}
 }

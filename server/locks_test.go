@@ -34,7 +34,7 @@ func twoSessions(t *testing.T, s *Store) (alice, bob Session, aliceTok, bobTok s
 func TestAcquireFree(t *testing.T) {
 	s := newTestStore(t)
 	a, _, _, _ := twoSessions(t, s)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	info, err := s.acquireLock(bg, p.ID, a.ID)
 	if err != nil || !info.Mine || info.HolderName != "alice" {
 		t.Fatalf("%+v %v", info, err)
@@ -44,7 +44,7 @@ func TestAcquireFree(t *testing.T) {
 func TestAcquireTwiceSameSession(t *testing.T) {
 	s := newTestStore(t)
 	a, _, _, _ := twoSessions(t, s)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	first, _ := s.acquireLock(bg, p.ID, a.ID)
 	second, err := s.acquireLock(bg, p.ID, a.ID)
 	if err != nil || !second.Mine || !second.LockCreated.Equal(first.LockCreated) {
@@ -55,7 +55,7 @@ func TestAcquireTwiceSameSession(t *testing.T) {
 func TestAcquireHeldByActiveSession(t *testing.T) {
 	s := newTestStore(t)
 	a, b, _, _ := twoSessions(t, s)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	s.acquireLock(bg, p.ID, a.ID)
 	_, err := s.acquireLock(bg, p.ID, b.ID)
 	var le *LockedError
@@ -71,7 +71,7 @@ func TestAcquireHeldByActiveSession(t *testing.T) {
 func TestTakeoverWhenHolderExpired(t *testing.T) {
 	s := newTestStore(t)
 	a, _, _, _ := twoSessions(t, s)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	s.acquireLock(bg, p.ID, a.ID)
 	advance(s, 25*time.Hour)
 	tok, _ := s.createInvite(bg, "carol")
@@ -86,7 +86,7 @@ func TestTakeoverWhenHolderExpired(t *testing.T) {
 func TestTakeoverWhenHolderSessionDeleted(t *testing.T) {
 	s := newTestStore(t)
 	a, b, _, _ := twoSessions(t, s)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	s.acquireLock(bg, p.ID, a.ID)
 	s.deleteSession(bg, a.ID)
 	info, err := s.acquireLock(bg, p.ID, b.ID)
@@ -98,7 +98,7 @@ func TestTakeoverWhenHolderSessionDeleted(t *testing.T) {
 func TestConcurrentAcquireOnlyOneWins(t *testing.T) {
 	s := newTestStore(t)
 	a, b, _, _ := twoSessions(t, s)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	var wg sync.WaitGroup
 	errs := make([]error, 2)
 	for i, sid := range []int64{a.ID, b.ID} {
@@ -125,7 +125,7 @@ func TestConcurrentAcquireOnlyOneWins(t *testing.T) {
 func TestForceUnlockTakesOver(t *testing.T) {
 	s := newTestStore(t)
 	a, b, _, _ := twoSessions(t, s)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	s.acquireLock(bg, p.ID, a.ID)
 	info, err := s.forceUnlock(bg, p.ID, b.ID)
 	if err != nil || !info.Mine || info.HolderName != "bob" {
@@ -139,7 +139,7 @@ func TestForceUnlockTakesOver(t *testing.T) {
 func TestRequireLock(t *testing.T) {
 	s := newTestStore(t)
 	a, b, _, _ := twoSessions(t, s)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	if err := s.requireLock(bg, p.ID, a.ID); !errors.Is(err, ErrNoLock) {
 		t.Fatalf("no lock: %v", err)
 	}
@@ -156,7 +156,7 @@ func TestCheckSubtreeFree(t *testing.T) {
 	s := newTestStore(t)
 	a, b, _, _ := twoSessions(t, s)
 	top := mk(t, s, 1, "category", "Top")
-	child := mk(t, s, top.ID, "piece", "Child")
+	child := mk(t, s, top.ID, "werk", "Child")
 	s.acquireLock(bg, child.ID, a.ID)
 	if err := s.checkSubtreeFree(bg, top.ID, b.ID); !errors.Is(err, ErrLocked) {
 		t.Fatalf("other session below: %v", err)
@@ -173,8 +173,8 @@ func TestCheckSubtreeFree(t *testing.T) {
 func TestReleaseLocks(t *testing.T) {
 	s := newTestStore(t)
 	a, b, _, _ := twoSessions(t, s)
-	p := mk(t, s, 1, "piece", "P")
-	q := mk(t, s, 1, "piece", "Q")
+	p := mk(t, s, 1, "werk", "P")
+	q := mk(t, s, 1, "werk", "Q")
 	s.acquireLock(bg, p.ID, a.ID)
 	s.acquireLock(bg, q.ID, a.ID)
 	if err := s.releaseLock(bg, p.ID, b.ID); err != nil {
@@ -199,7 +199,7 @@ func TestReleaseLocks(t *testing.T) {
 func TestLockAPI(t *testing.T) {
 	a := newAuthApp(t)
 	_, _, aTok, bTok := twoSessions(t, a.store)
-	p := mk(t, a.store, 1, "piece", "P")
+	p := mk(t, a.store, 1, "werk", "P")
 	call := func(path, tok string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("POST", path, nil)
 		req.AddCookie(&http.Cookie{Name: sessionCookie, Value: tok})

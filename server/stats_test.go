@@ -97,7 +97,7 @@ func statsApp(t *testing.T) *App {
 
 func TestVisitorViewIsRecorded(t *testing.T) {
 	a := statsApp(t)
-	p := visible(t, a.store, 1, "piece", "Ring")
+	p := visible(t, a.store, 1, "werk", "Ring")
 	req := httptest.NewRequest("GET", pageURL(p), nil)
 	req.Header.Set("User-Agent", "Mozilla/5.0 Firefox/140.0")
 	req.Header.Set("CF-IPCountry", "DE")
@@ -121,7 +121,7 @@ func TestVisitorViewIsRecorded(t *testing.T) {
 
 func TestEditorViewsNotRecorded(t *testing.T) {
 	a := statsApp(t)
-	p := visible(t, a.store, 1, "piece", "Ring")
+	p := visible(t, a.store, 1, "werk", "Ring")
 	get(a, pageURL(p), editorCookie(t, a))
 	if n := viewCount(t, a.store); n != 0 {
 		t.Fatalf("%d views", n)
@@ -130,7 +130,7 @@ func TestEditorViewsNotRecorded(t *testing.T) {
 
 func TestOnlyPageViewsAreRecorded(t *testing.T) {
 	a := statsApp(t)
-	p := visible(t, a.store, 1, "piece", "Ring")
+	p := visible(t, a.store, 1, "werk", "Ring")
 	ph := uploadTestPhoto(t, a.store, p.ID, "gallery")
 	for _, path := range []string{fmt.Sprintf("/media/%d/800.webp", ph.ID), "/healthz", "/static/site.css", "/nope/nope", "/999-gibts-nicht", "/robots.txt"} {
 		get(a, path)
@@ -138,7 +138,7 @@ func TestOnlyPageViewsAreRecorded(t *testing.T) {
 	if n := viewCount(t, a.store); n != 0 {
 		t.Fatalf("%d views for non-page requests", n)
 	}
-	mk(t, a.store, 1, "piece", "versteckt")
+	mk(t, a.store, 1, "werk", "versteckt")
 	get(a, "/")
 	if n := viewCount(t, a.store); n != 1 {
 		t.Fatalf("start page view: %d", n)
@@ -147,7 +147,7 @@ func TestOnlyPageViewsAreRecorded(t *testing.T) {
 
 func TestHiddenPageViewNotRecorded(t *testing.T) {
 	a := statsApp(t)
-	p := mk(t, a.store, 1, "piece", "Versteckt")
+	p := mk(t, a.store, 1, "werk", "Versteckt")
 	get(a, pageURL(p))
 	if n := viewCount(t, a.store); n != 0 {
 		t.Fatalf("%d views", n)
@@ -156,7 +156,7 @@ func TestHiddenPageViewNotRecorded(t *testing.T) {
 
 func TestStatsReportCounts(t *testing.T) {
 	s := newTestStore(t)
-	p := mk(t, s, 1, "piece", "Ring")
+	p := mk(t, s, 1, "werk", "Ring")
 	now := s.now()
 	add := func(kind, name, country, ref, hash string, ago time.Duration) {
 		_, err := s.db.Exec(`INSERT INTO views(ts, page_id, path, client_kind, client_name, country, referrer, visitor_hash) VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''))`,
@@ -203,7 +203,7 @@ func TestStatsPageNeedsLoginAndShowsNumbers(t *testing.T) {
 	if rec.Code != 303 {
 		t.Fatalf("without login: %d", rec.Code)
 	}
-	p := visible(t, a.store, 1, "piece", "Ring")
+	p := visible(t, a.store, 1, "werk", "Ring")
 	get(a, pageURL(p))
 	rec = get(a, "/edit/visitors?tage=7", editorCookie(t, a))
 	body := rec.Body.String()

@@ -11,7 +11,18 @@ import { newPageDialog } from './tree.js';
 const LABELS = { banner: 'Banner', text: 'Text', photos: 'Fotos', grid: 'Raster', card: 'Karte' };
 const ADDABLE = [['text', 'Text'], ['banner', 'Banner'], ['photos', 'Fotos'], ['grid', 'Raster'], ['card', 'Karte']];
 
+// The blocks of a fixed layout have a name and no controls to add, move or remove them.
+const FIXED_LABELS = {
+  werk: ['Fotos', 'Abgebildete Ausführung', 'Beschreibung'],
+  category: ['Einleitung', 'Seiten darunter'],
+};
+
 export function enhanceBlocks(main, ctx) {
+  const fixed = FIXED_LABELS[main.dataset.layout];
+  if (fixed) {
+    $$('section.block', main).forEach((section, i) => enhanceBlock(section, ctx, fixed[i]));
+    return;
+  }
   const anchor = $('.inquiry', main);
   const container = h('div', { class: 'blocks' });
   anchor.before(container);
@@ -51,16 +62,16 @@ function addBlockControl(ctx) {
   return h('div', { class: 'add-block', role: 'group', 'aria-label': 'Block hinzufügen' }, select, button);
 }
 
-function enhanceBlock(section, ctx) {
+function enhanceBlock(section, ctx, fixedLabel) {
   const type = section.dataset.blockType;
-  const extra = [];
   const bar = h('div', { class: 'block-bar' },
-    h('button', { type: 'button', class: 'block-handle', 'aria-label': `${LABELS[type]}-Block verschieben (ziehen)`, title: 'Zum Verschieben ziehen' }, '⠿'),
-    h('button', { type: 'button', class: 'tool', 'data-act': 'up' }, icon('↑'), 'Nach oben'),
-    h('button', { type: 'button', class: 'tool', 'data-act': 'down' }, icon('↓'), 'Nach unten'),
-    h('span', { class: 'block-label' }, LABELS[type]),
+    ...(fixedLabel ? [] : [
+      h('button', { type: 'button', class: 'block-handle', 'aria-label': `${LABELS[type]}-Block verschieben (ziehen)`, title: 'Zum Verschieben ziehen' }, '⠿'),
+      h('button', { type: 'button', class: 'tool', 'data-act': 'up' }, icon('↑'), 'Nach oben'),
+      h('button', { type: 'button', class: 'tool', 'data-act': 'down' }, icon('↓'), 'Nach unten')]),
+    h('span', { class: 'block-label' }, fixedLabel || LABELS[type]),
     h('span', { class: 'block-extra' }),
-    h('button', { type: 'button', class: 'button button--danger', 'data-act': 'remove' }, icon('−'), 'Entfernen'));
+    ...(fixedLabel ? [] : [h('button', { type: 'button', class: 'button button--danger', 'data-act': 'remove' }, icon('−'), 'Entfernen')]));
   section.prepend(bar);
   const extras = $('.block-extra', bar);
 
@@ -78,7 +89,7 @@ function enhanceBlock(section, ctx) {
   });
 
   if (type === 'text') enhanceText(section, ctx);
-  else if (type === 'grid') enhanceGrid(section, ctx, extras);
+  else if (type === 'grid') enhanceGrid(section, ctx, extras, Boolean(fixedLabel));
   else if (type === 'card') enhanceCard(section, ctx);
   else if (type === 'banner') enhanceBanner(section, ctx);
   else if (type === 'photos') enhancePhotosBlock(section, ctx, extras);
@@ -148,12 +159,13 @@ function preview(kind, d) {
     h('ul', { class: cls }, tiles.map((t) => h('li', {}, t))));
 }
 
-function enhanceGrid(section, ctx, extras) {
+// In a fixed layout the grid has no settings, only the button for a new subpage.
+function enhanceGrid(section, ctx, extras, fixed) {
   const id = Number(section.dataset.blockId);
   const toggle = h('button', { type: 'button', class: 'button button--plain', 'aria-expanded': 'false' }, icon('⚙\uFE0E'), 'Einstellungen');
-  extras.append(toggle);
   const panel = h('div', { class: 'settings', hidden: true });
-  section.append(panel);
+  if (!fixed) extras.append(toggle);
+  if (!fixed) section.append(panel);
 
   async function build() {
     const page = await ctx.data();
@@ -197,12 +209,12 @@ function enhanceGrid(section, ctx, extras) {
     if (on) await build();
   };
   toggle.addEventListener('click', () => open(panel.hidden));
-  if (ctx.keepOpen === id) open(true);
+  if (ctx.keepOpen === id && !fixed) open(true);
   (async () => {
     const page = await ctx.data();
     const d = { desktop: 3, phone: 2, align: 'left', source: 'children', ...page.blocks.find((b) => b.id === id)?.data };
     let list = $('ul.grid', section);
-    if (d.source === 'children' && page.page.kind === 'category') {
+    if (d.source === 'children' && page.page.layout === 'category') {
       if (!list) {
         list = h('ul', { class: `grid grid--d${d.desktop} grid--p${d.phone} grid--${d.align}` });
         section.append(list);

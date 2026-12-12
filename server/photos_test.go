@@ -228,7 +228,7 @@ func uploadTestPhoto(t *testing.T, s *Store, pageID int64, role string) Photo {
 
 func TestAddPhotoStoresSourceAndVersions(t *testing.T) {
 	s := newTestStore(t)
-	page := mk(t, s, 1, "piece", "P")
+	page := mk(t, s, 1, "werk", "P")
 	p := uploadTestPhoto(t, s, page.ID, "gallery")
 	rows, err := s.db.Query(`SELECT path, width, state FROM files WHERE photo_id = ?`, p.ID)
 	if err != nil {
@@ -261,7 +261,7 @@ func TestAddPhotoStoresSourceAndVersions(t *testing.T) {
 
 func TestPhotoFilePicksSmallestSufficientWidth(t *testing.T) {
 	s := newTestStore(t)
-	page := mk(t, s, 1, "piece", "P")
+	page := mk(t, s, 1, "werk", "P")
 	p := uploadTestPhoto(t, s, page.ID, "gallery")
 	var want string
 	s.db.QueryRow(`SELECT path FROM files WHERE photo_id = ? AND width = 800`, p.ID).Scan(&want)
@@ -277,7 +277,7 @@ func TestPhotoFilePicksSmallestSufficientWidth(t *testing.T) {
 
 func TestUpdatePhotoReplacesDerivedFiles(t *testing.T) {
 	s := newTestStore(t)
-	page := mk(t, s, 1, "piece", "P")
+	page := mk(t, s, 1, "werk", "P")
 	p := uploadTestPhoto(t, s, page.ID, "gallery")
 	var old []string
 	rows, _ := s.db.Query(`SELECT path FROM files WHERE photo_id = ? AND width > 0`, p.ID)
@@ -320,10 +320,10 @@ func TestUpdatePhotoReplacesDerivedFiles(t *testing.T) {
 
 func TestReorderPhotosAndCover(t *testing.T) {
 	s := newTestStore(t)
-	page := mk(t, s, 1, "piece", "P")
+	page := mk(t, s, 1, "werk", "P")
 	a := uploadTestPhoto(t, s, page.ID, "gallery")
 	b := uploadTestPhoto(t, s, page.ID, "gallery")
-	other := mk(t, s, 1, "piece", "Q")
+	other := mk(t, s, 1, "werk", "Q")
 	c := uploadTestPhoto(t, s, other.ID, "gallery")
 	if err := s.reorderPhotos(bg, page.ID, []int64{b.ID, a.ID}); err != nil {
 		t.Fatal(err)
@@ -345,7 +345,7 @@ func TestReorderPhotosAndCover(t *testing.T) {
 
 func TestCustomPhotoNotInGalleryOrder(t *testing.T) {
 	s := newTestStore(t)
-	page := mk(t, s, 1, "piece", "P")
+	page := mk(t, s, 1, "werk", "P")
 	a := uploadTestPhoto(t, s, page.ID, "gallery")
 	uploadTestPhoto(t, s, page.ID, "custom")
 	if err := s.reorderPhotos(bg, page.ID, []int64{a.ID}); err != nil {

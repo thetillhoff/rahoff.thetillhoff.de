@@ -66,6 +66,7 @@ label .field { display: block; width: 100%; margin-top: var(--space-xs); }
 
 .editing-gallery li { position: relative; }
 body.editing .viewer { max-width: none; }
+body.editing .fixed-heading, body.editing .empty-notice { display: none; }
 body.editing .viewer-stage { display: none; }
 body.editing .viewer .thumbs, body.editing .viewer[data-count="1"] .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); }
 body.editing .thumbs img { aspect-ratio: 4 / 3; }

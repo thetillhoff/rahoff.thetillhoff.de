@@ -27,7 +27,7 @@ func ids(ps []Page) []int64 {
 
 func TestNewPageIsHidden(t *testing.T) {
 	s := newTestStore(t)
-	p := mk(t, s, 1, "piece", "Ring")
+	p := mk(t, s, 1, "werk", "Ring")
 	if p.Visible || p.Slug != "ring" || p.Position != 0 {
 		t.Fatalf("%+v", p)
 	}
@@ -39,7 +39,7 @@ func TestNewPageIsHidden(t *testing.T) {
 
 func TestCreateRejectsEmptyTitle(t *testing.T) {
 	s := newTestStore(t)
-	if _, err := s.createPage(bg, 1, "piece", "   "); err == nil {
+	if _, err := s.createPage(bg, 1, "werk", "   "); err == nil {
 		t.Fatal("want error")
 	}
 }
@@ -69,7 +69,7 @@ func TestMoveKeepsSubtree(t *testing.T) {
 	s := newTestStore(t)
 	a := mk(t, s, 1, "category", "A")
 	b := mk(t, s, 1, "category", "B")
-	c := mk(t, s, a.ID, "piece", "C")
+	c := mk(t, s, a.ID, "werk", "C")
 	if err := s.movePage(bg, a.ID, b.ID, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestPositionsStayDense(t *testing.T) {
 	a := mk(t, s, 1, "category", "A")
 	b := mk(t, s, 1, "category", "B")
 	c := mk(t, s, 1, "category", "C")
-	d := mk(t, s, a.ID, "piece", "D")
+	d := mk(t, s, a.ID, "werk", "D")
 	if err := s.movePage(bg, b.ID, a.ID, 0); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestPositionsStayDense(t *testing.T) {
 func TestHiddenParentHidesChild(t *testing.T) {
 	s := newTestStore(t)
 	a := mk(t, s, 1, "category", "A")
-	b := mk(t, s, a.ID, "piece", "B")
+	b := mk(t, s, a.ID, "werk", "B")
 	s.setVisible(bg, b.ID, true)
 	if pub, _ := s.isPublic(bg, b.ID); pub {
 		t.Fatal("child of a hidden page must not be public")
@@ -133,7 +133,7 @@ func TestAncestorsAndSubtree(t *testing.T) {
 	s := newTestStore(t)
 	a := mk(t, s, 1, "category", "A")
 	b := mk(t, s, a.ID, "category", "B")
-	c := mk(t, s, b.ID, "piece", "C")
+	c := mk(t, s, b.ID, "werk", "C")
 	anc, _ := s.ancestors(bg, c.ID)
 	if got := ids(anc); len(got) != 3 || got[0] != 1 || got[1] != a.ID || got[2] != b.ID {
 		t.Fatalf("ancestors: %v", got)
@@ -146,7 +146,7 @@ func TestAncestorsAndSubtree(t *testing.T) {
 
 func TestSetTitleUpdatesSlug(t *testing.T) {
 	s := newTestStore(t)
-	a := mk(t, s, 1, "piece", "Alt")
+	a := mk(t, s, 1, "werk", "Alt")
 	if err := s.setTitle(bg, a.ID, "Neu & Schön"); err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestPageNotFound(t *testing.T) {
 func TestTreeIncludesHidden(t *testing.T) {
 	s := newTestStore(t)
 	a := mk(t, s, 1, "category", "A")
-	mk(t, s, a.ID, "piece", "B")
+	mk(t, s, a.ID, "werk", "B")
 	tree, err := s.tree(bg)
 	if err != nil {
 		t.Fatal(err)
@@ -180,18 +180,18 @@ func TestPageNamesAreUniquePerLevel(t *testing.T) {
 	s := newTestStore(t)
 	a := mk(t, s, 1, "category", "Schmuck")
 	b := mk(t, s, 1, "category", "Bilder")
-	mk(t, s, a.ID, "piece", "Ring")
-	if _, err := s.createPage(bg, a.ID, "piece", "ring"); !errors.Is(err, ErrPageNameTaken) {
+	mk(t, s, a.ID, "werk", "Ring")
+	if _, err := s.createPage(bg, a.ID, "werk", "ring"); !errors.Is(err, ErrPageNameTaken) {
 		t.Fatalf("same name on one level: %v", err)
 	}
-	other := mk(t, s, b.ID, "piece", "Ring")
+	other := mk(t, s, b.ID, "werk", "Ring")
 	if other.Path != "/bilder/ring" {
 		t.Fatalf("same name on another level: %q", other.Path)
 	}
 	if err := s.movePage(bg, other.ID, a.ID, 0); !errors.Is(err, ErrPageNameTaken) {
 		t.Fatalf("move onto a taken name: %v", err)
 	}
-	third := mk(t, s, a.ID, "piece", "Kette")
+	third := mk(t, s, a.ID, "werk", "Kette")
 	if err := s.setTitle(bg, third.ID, "RING"); !errors.Is(err, ErrPageNameTaken) {
 		t.Fatalf("rename onto a taken name: %v", err)
 	}
@@ -206,11 +206,11 @@ func TestReservedTopLevelNames(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 	a := mk(t, s, 1, "category", "Schmuck")
-	e := mk(t, s, a.ID, "piece", "Login")
+	e := mk(t, s, a.ID, "werk", "Login")
 	if err := s.movePage(bg, e.ID, 1, 0); !errors.Is(err, ErrPageNameTaken) {
 		t.Fatalf("move: %v", err)
 	}
-	if _, err := s.createPage(bg, a.ID, "piece", "Edit"); err != nil {
+	if _, err := s.createPage(bg, a.ID, "werk", "Edit"); err != nil {
 		t.Fatalf("a reserved name is fine below a page: %v", err)
 	}
 }
@@ -219,7 +219,7 @@ func TestPathFollowsRenameAndMove(t *testing.T) {
 	s := newTestStore(t)
 	a := mk(t, s, 1, "category", "Schmuck")
 	r := mk(t, s, a.ID, "category", "Ringe")
-	p := mk(t, s, r.ID, "piece", "Eichenstein")
+	p := mk(t, s, r.ID, "werk", "Eichenstein")
 	b := mk(t, s, 1, "category", "Bilder")
 	path := func(id int64) string { x, _ := s.page(bg, id); return x.Path }
 	if path(p.ID) != "/schmuck/ringe/eichenstein" {
@@ -246,11 +246,11 @@ func TestPathFollowsRenameAndMove(t *testing.T) {
 func TestRestoreRefusesTakenName(t *testing.T) {
 	s := newTestStore(t)
 	a := mk(t, s, 1, "category", "Schmuck")
-	p := mk(t, s, a.ID, "piece", "Ring")
+	p := mk(t, s, a.ID, "werk", "Ring")
 	if _, err := s.trashPage(bg, p.ID); err != nil {
 		t.Fatal(err)
 	}
-	mk(t, s, a.ID, "piece", "Ring")
+	mk(t, s, a.ID, "werk", "Ring")
 	if err := s.restore(bg, "page", p.ID); !errors.Is(err, ErrPageNameTaken) {
 		t.Fatalf("restore onto a taken name: %v", err)
 	}

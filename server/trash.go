@@ -348,6 +348,9 @@ func (s *Store) restoreBlock(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
+	if err := s.requireFreeLayout(ctx, pageID); err != nil {
+		return err
+	}
 	pg, err := s.page(ctx, pageID)
 	if err != nil {
 		return err

@@ -21,10 +21,10 @@ func blockTypes(t *testing.T, s *Store, pageID int64) []string {
 
 func TestDefaultBlocks(t *testing.T) {
 	s := newTestStore(t)
-	piece := mk(t, s, 1, "piece", "P")
+	piece := mk(t, s, 1, "werk", "P")
 	cat := mk(t, s, 1, "category", "C")
-	if got := blockTypes(t, s, piece.ID); len(got) != 2 || got[0] != BlockPhotos || got[1] != BlockText {
-		t.Fatalf("piece: %v", got)
+	if got := blockTypes(t, s, piece.ID); len(got) != 3 || got[0] != BlockPhotos || got[1] != BlockText || got[2] != BlockText {
+		t.Fatalf("werk: %v", got)
 	}
 	if got := blockTypes(t, s, cat.ID); len(got) != 2 || got[0] != BlockText || got[1] != BlockGrid {
 		t.Fatalf("category: %v", got)
@@ -70,7 +70,7 @@ func TestGridValidation(t *testing.T) {
 
 func TestUnknownBlockTypeRejected(t *testing.T) {
 	s := newTestStore(t)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	if _, err := s.addBlock(bg, p.ID, "video", map[string]any{}); err == nil {
 		t.Fatal("want error")
 	}
@@ -78,7 +78,7 @@ func TestUnknownBlockTypeRejected(t *testing.T) {
 
 func TestTextBlockIsSanitizedOnSave(t *testing.T) {
 	s := newTestStore(t)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	b, err := s.addBlock(bg, p.ID, BlockText, TextData{HTML: `<p>x</p><script>y</script>`})
 	if err != nil {
 		t.Fatal(err)
@@ -92,20 +92,23 @@ func TestTextBlockIsSanitizedOnSave(t *testing.T) {
 
 func TestReorderBlocks(t *testing.T) {
 	s := newTestStore(t)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "free", "P")
+	if _, err := s.addBlock(bg, p.ID, BlockPhotos, PhotosData{}); err != nil {
+		t.Fatal(err)
+	}
 	bs, _ := s.blocks(bg, p.ID)
 	if err := s.reorderBlocks(bg, p.ID, []int64{bs[1].ID, bs[0].ID}); err != nil {
 		t.Fatal(err)
 	}
-	if got := blockTypes(t, s, p.ID); got[0] != BlockText || got[1] != BlockPhotos {
+	if got := blockTypes(t, s, p.ID); got[0] != BlockPhotos || got[1] != BlockText {
 		t.Fatalf("got %v", got)
 	}
 }
 
 func TestReorderRejectsForeignIDs(t *testing.T) {
 	s := newTestStore(t)
-	p := mk(t, s, 1, "piece", "P")
-	q := mk(t, s, 1, "piece", "Q")
+	p := mk(t, s, 1, "werk", "P")
+	q := mk(t, s, 1, "werk", "Q")
 	pb, _ := s.blocks(bg, p.ID)
 	qb, _ := s.blocks(bg, q.ID)
 	if err := s.reorderBlocks(bg, p.ID, []int64{pb[0].ID, qb[0].ID}); err == nil {
@@ -121,7 +124,7 @@ func TestReorderRejectsForeignIDs(t *testing.T) {
 
 func TestBlockChangeTouchesPage(t *testing.T) {
 	s := newTestStore(t)
-	p := mk(t, s, 1, "piece", "P")
+	p := mk(t, s, 1, "werk", "P")
 	s.now = func() time.Time { return time.Unix(1_900_000_000, 0) }
 	bs, _ := s.blocks(bg, p.ID)
 	if err := s.updateBlock(bg, bs[1].ID, TextData{HTML: "<p>new</p>"}); err != nil {
@@ -130,5 +133,45 @@ func TestBlockChangeTouchesPage(t *testing.T) {
 	got, _ := s.page(bg, p.ID)
 	if got.UpdatedAt != 1_900_000_000 {
 		t.Fatalf("updated_at %d", got.UpdatedAt)
+	}
+}
+
+func TestNormalizeLayoutsFixesOldPages(t *testing.T) {
+	s := newTestStore(t)
+	w := mk(t, s, 1, "werk", "Ring")
+	cat := mk(t, s, 1, "category", "Schmuck")
+	// The state before layouts: one text block with both headings, a stray banner and a second photos block.
+	s.db.Exec(`DELETE FROM blocks WHERE page_id IN (?, ?)`, w.ID, cat.ID)
+	add := func(page int64, typ, data string) {
+		s.db.Exec(`INSERT INTO blocks(page_id, type, position, data) VALUES (?, ?, (SELECT COUNT(*) FROM blocks WHERE page_id = ?), ?)`, page, typ, page, data)
+	}
+	add(w.ID, BlockPhotos, `{}`)
+	add(w.ID, BlockText, `{"html":"<h2>Abgebildete Ausführung</h2><ul><li>Silber</li></ul><h2>Beschreibung</h2><p>Schön</p>"}`)
+	add(w.ID, BlockBanner, `{"photo_id":0,"caption":""}`)
+	add(w.ID, BlockPhotos, `{}`)
+	add(cat.ID, BlockText, `{"html":"<p>Hallo</p>"}`)
+	add(cat.ID, BlockCard, `{"page_id":1}`)
+	s.db.Exec(`DELETE FROM schema_migrations WHERE name = '0008_normalize_layouts'`)
+	if err := normalizeLayouts(s.db); err != nil {
+		t.Fatal(err)
+	}
+	if got := blockTypes(t, s, w.ID); len(got) != 3 || got[0] != BlockPhotos || got[1] != BlockText || got[2] != BlockText {
+		t.Fatalf("werk: %v", got)
+	}
+	bs, _ := s.blocks(bg, w.ID)
+	if textOf(bs[1]) != "<ul><li>Silber</li></ul>" || textOf(bs[2]) != "<p>Schön</p>" {
+		t.Fatalf("split: %q | %q", textOf(bs[1]), textOf(bs[2]))
+	}
+	var trashed int
+	s.db.QueryRow(`SELECT COUNT(*) FROM blocks WHERE page_id = ? AND deleted_at IS NOT NULL`, w.ID).Scan(&trashed)
+	if trashed != 1 {
+		t.Fatalf("the banner must be in the trash: %d", trashed)
+	}
+	if got := blockTypes(t, s, cat.ID); len(got) != 2 || got[0] != BlockText || got[1] != BlockGrid {
+		t.Fatalf("category: %v", got)
+	}
+	cs, _ := s.blocks(bg, cat.ID)
+	if textOf(cs[0]) != "<p>Hallo</p>" {
+		t.Fatalf("category text: %q", textOf(cs[0]))
 	}
 }

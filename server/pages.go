@@ -18,17 +18,29 @@ var (
 // reservedTopSlugs are the first path segments that belong to fixed routes.
 var reservedTopSlugs = map[string]bool{"edit": true, "api": true, "static": true, "media": true, "login": true, "invite": true, "imprint": true, "privacy": true, "healthz": true}
 
+const (
+	LayoutWerk     = "werk"     // fixed: photos, execution, description
+	LayoutCategory = "category" // fixed: text and the subpages
+	LayoutFree     = "free"     // blocks in any order
+)
+
+// takesSubpages is true for the start page and the categories.
+func (p Page) takesSubpages() bool { return p.ID == 1 || p.Layout == LayoutCategory }
+
+// fixedLayout is true when the blocks of the page are not the editor's to add, move or remove.
+func (p Page) fixedLayout() bool { return p.Layout == LayoutWerk || p.Layout == LayoutCategory }
+
 type Page struct {
-	ID           int64
-	ParentID     *int64
-	Kind, Title  string
-	Slug         string
-	Path         string // absolute address, unique among live pages
-	Position     int
-	Visible      bool
-	CoverPhotoID *int64
-	UpdatedAt    int64
-	DeletedAt    *time.Time
+	ID            int64
+	ParentID      *int64
+	Layout, Title string
+	Slug          string
+	Path          string // absolute address, unique among live pages
+	Position      int
+	Visible       bool
+	CoverPhotoID  *int64
+	UpdatedAt     int64
+	DeletedAt     *time.Time
 }
 
 type TreeNode struct {
@@ -36,14 +48,14 @@ type TreeNode struct {
 	Children []TreeNode
 }
 
-const pageColumns = `id, parent_id, kind, title, slug, path, position, visible, cover_photo_id, updated_at, deleted_at`
+const pageColumns = `id, parent_id, layout, title, slug, path, position, visible, cover_photo_id, updated_at, deleted_at`
 
 type rowScanner interface{ Scan(dest ...any) error }
 
 func scanPage(r rowScanner) (Page, error) {
 	var p Page
 	var parent, cover, deleted sql.NullInt64
-	if err := r.Scan(&p.ID, &parent, &p.Kind, &p.Title, &p.Slug, &p.Path, &p.Position, &p.Visible, &cover, &p.UpdatedAt, &deleted); err != nil {
+	if err := r.Scan(&p.ID, &parent, &p.Layout, &p.Title, &p.Slug, &p.Path, &p.Position, &p.Visible, &cover, &p.UpdatedAt, &deleted); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Page{}, ErrNotFound
 		}
@@ -60,6 +72,18 @@ func scanPage(r rowScanner) (Page, error) {
 		p.DeletedAt = &t
 	}
 	return p, nil
+}
+
+// requireFreeLayout refuses a change of the block structure of a page with a fixed layout.
+func (s *Store) requireFreeLayout(ctx context.Context, pageID int64) error {
+	p, err := s.page(ctx, pageID)
+	if err != nil {
+		return err
+	}
+	if p.fixedLayout() {
+		return invalid("the layout of this page is fixed")
+	}
+	return nil
 }
 
 func (s *Store) pageByPath(ctx context.Context, path string) (Page, error) {
@@ -129,7 +153,7 @@ func (s *Store) page(ctx context.Context, id int64) (Page, error) {
 }
 
 // createPage adds a hidden page at the end of the parent's children.
-func (s *Store) createPage(ctx context.Context, parentID int64, kind, title string) (Page, error) {
+func (s *Store) createPage(ctx context.Context, parentID int64, layout, title string) (Page, error) {
 	title = strings.TrimSpace(title)
 	if title == "" {
 		return Page{}, invalid("empty title")
@@ -140,6 +164,12 @@ func (s *Store) createPage(ctx context.Context, parentID int64, kind, title stri
 	}
 	if parent.DeletedAt != nil {
 		return Page{}, ErrNotFound
+	}
+	if layout != LayoutWerk && layout != LayoutCategory && layout != LayoutFree {
+		return Page{}, invalid("unknown layout")
+	}
+	if !parent.takesSubpages() {
+		return Page{}, invalid("only a category takes subpages")
 	}
 	slug, path, err := childPath(parent, title)
 	if err != nil {
@@ -159,13 +189,13 @@ func (s *Store) createPage(ctx context.Context, parentID int64, kind, title stri
 		return Page{}, err
 	}
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO pages(parent_id, kind, title, slug, path, position, visible, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
-		parentID, kind, title, slug, path, next, s.now().Unix())
+		`INSERT INTO pages(parent_id, layout, title, slug, path, position, visible, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
+		parentID, layout, title, slug, path, next, s.now().Unix())
 	if err != nil {
 		return Page{}, err
 	}
 	id, _ := res.LastInsertId()
-	for _, b := range defaultBlocks(kind) {
+	for _, b := range defaultBlocks(layout) {
 		if _, err := s.addBlockTx(ctx, tx, id, b.Type, b.Data); err != nil {
 			return Page{}, err
 		}
@@ -361,6 +391,9 @@ func (s *Store) movePage(ctx context.Context, id, newParentID int64, position in
 	}
 	if np.DeletedAt != nil {
 		return ErrNotFound
+	}
+	if !np.takesSubpages() {
+		return invalid("only a category takes subpages")
 	}
 	sub, err := s.subtree(ctx, id)
 	if err != nil {

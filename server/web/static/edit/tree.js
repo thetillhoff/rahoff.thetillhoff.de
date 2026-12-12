@@ -12,7 +12,7 @@ export async function flatTree() {
   const out = [];
   const walk = (n, names, depth) => {
     const path = [...names, ...(n.id === 1 ? [] : [n.title])];
-    out.push({ id: n.id, title: n.title, path: n.id === 1 ? 'Startseite' : path.join(' › '), depth, url: n.url, kind: n.kind, parent_id: n.parent_id });
+    out.push({ id: n.id, title: n.title, path: n.id === 1 ? 'Startseite' : path.join(' › '), depth, url: n.url, layout: n.layout, parent_id: n.parent_id });
     n.children.forEach((c) => walk(c, path, depth + 1));
   };
   walk(await loadTree(), [], 0);
@@ -61,7 +61,7 @@ export function treePanel(ctx) {
       if (!n.visible && n.id !== 1) row.append(h('span', { class: 'badge' }, 'unsichtbar'));
       if (n.locked_by && !n.locked_by_me) row.append(h('span', { class: 'badge badge--lock' }, `${n.locked_by} bearbeitet`));
       li.append(row);
-      if (n.kind === 'category' || n.id === 1) { // only these take subpages, also by drag
+      if (n.layout === 'category' || n.id === 1) { // only these take subpages, also by drag
         const ul = h('ul', { 'data-parent-id': n.id });
         n.children.forEach((c) => ul.append(build(c)));
         li.append(ul);
@@ -102,18 +102,21 @@ export function treePanel(ctx) {
 export async function newPageDialog(ctx) {
   const flat = await flatTree();
   const here = flat.find((p) => p.id === ctx.pageId);
-  const defaultParent = here && here.kind === 'category' ? here.id : here?.parent_id || 1;
+  const takes = (p) => p.layout === 'category' || p.id === 1;
+  const defaultParent = here && takes(here) ? here.id : here?.parent_id || 1;
   const title = h('input', { type: 'text', class: 'field', required: true, 'aria-label': 'Titel' });
-  const kind = (value, label, checked) => {
-    const i = h('input', { type: 'radio', name: 'kind', value });
+  const layout = (value, label, checked) => {
+    const i = h('input', { type: 'radio', name: 'layout', value });
     i.checked = checked;
     return h('label', { class: 'choice-item' }, i, ' ', label);
   };
   const parent = h('select', { class: 'field', 'aria-label': 'Übergeordnete Seite' },
-    flat.filter((p) => p.kind === 'category').map((p) => h('option', { value: p.id, selected: p.id === defaultParent }, p.path)));
+    flat.filter(takes).map((p) => h('option', { value: p.id, selected: p.id === defaultParent }, p.path)));
   const body = h('div', {},
     h('fieldset', { class: 'choice' }, h('legend', {}, 'Art der Seite'),
-      kind('piece', 'Werk (Fotos und Beschreibung)', true), kind('category', 'Kategorie (enthält weitere Seiten)', false)),
+      layout('werk', 'Werk (feste Anordnung: Fotos, Ausführung, Beschreibung)', true),
+      layout('category', 'Kategorie (feste Anordnung: Text und die Seiten darunter)', false),
+      layout('free', 'Freies Layout (Text, Fotos und mehr in beliebiger Reihenfolge)', false)),
     h('label', {}, 'Titel', title),
     h('label', {}, 'Unter', parent));
   const v = await dialog({
@@ -123,7 +126,7 @@ export async function newPageDialog(ctx) {
   if (v !== 'ok') return;
   try {
     const created = await api('POST', '/api/pages', {
-      parent_id: Number(parent.value), kind: $('input[name=kind]:checked', body).value, title: title.value.trim(),
+      parent_id: Number(parent.value), layout: $('input[name=layout]:checked', body).value, title: title.value.trim(),
     });
     sessionStorage.setItem('rahoff:flash', JSON.stringify({ text: 'Neue Seite angelegt. Sie ist noch unsichtbar.' }));
     location.href = created.url;
@@ -134,7 +137,7 @@ export async function moveDialog(ctx) {
   const flat = await flatTree();
   const blocked = descendants(flat, ctx.pageId);
   const body = h('fieldset', { class: 'choice move-list' }, h('legend', {}, 'Neue übergeordnete Seite'));
-  for (const p of flat.filter((x) => x.kind === 'category' || x.id === 1)) {
+  for (const p of flat.filter((x) => x.layout === 'category' || x.id === 1)) {
     const input = h('input', { type: 'radio', name: 'target', value: String(p.id) });
     if (blocked.has(p.id)) input.disabled = true;
     if (p.id === flat.find((x) => x.id === ctx.pageId)?.parent_id) input.checked = true;
