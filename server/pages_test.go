@@ -258,3 +258,25 @@ func TestRestoreRefusesTakenName(t *testing.T) {
 		t.Fatalf("the live page keeps its address: %v", err)
 	}
 }
+
+func TestMenuSymbol(t *testing.T) {
+	s := newTestStore(t)
+	p := mk(t, s, 1, "category", "Schmuck")
+	if err := s.setIcon(bg, p.ID, " 💎 "); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.page(bg, p.ID); got.Icon != "💎" {
+		t.Fatalf("icon %q", got.Icon)
+	}
+	for _, bad := range []string{"abc", "7", "<b>", "💎 💎", "💎💎💎💎💎💎💎💎💎"} {
+		if err := s.setIcon(bg, p.ID, bad); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%q must be refused: %v", bad, err)
+		}
+	}
+	if err := s.setIcon(bg, p.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.page(bg, p.ID); got.Icon != "" {
+		t.Fatalf("symbol not removed: %q", got.Icon)
+	}
+}

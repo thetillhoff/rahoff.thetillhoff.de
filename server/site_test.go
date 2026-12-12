@@ -405,3 +405,19 @@ func TestEmptyVisiblePageSaysSo(t *testing.T) {
 		t.Fatal("a page with text must not say it is empty")
 	}
 }
+
+func TestMenuShowsSymbolOnlyThere(t *testing.T) {
+	a := newAuthApp(t)
+	p := visible(t, a.store, 1, "category", "Schmuck")
+	a.store.setIcon(bg, p.ID, "💎")
+	home := get(a, "/").Body.String()
+	if !strings.Contains(home, `<span class="menu-icon" aria-hidden="true">💎</span>Schmuck`) {
+		t.Fatalf("menu entry has no symbol:\n%s", home)
+	}
+	page := get(a, pageURL(p)).Body.String()
+	h1 := page[strings.Index(page, "<h1"):]
+	h1 = h1[:strings.Index(h1, "</h1>")]
+	if strings.Contains(h1, "💎") {
+		t.Fatalf("the symbol must not show on the page: %s", h1)
+	}
+}

@@ -81,8 +81,8 @@ func anyFilled(blocks []BlockView) bool {
 }
 
 type MenuItem struct {
-	URL, Title string
-	Current    bool
+	URL, Title, Icon string
+	Current          bool
 }
 
 type PageData struct {

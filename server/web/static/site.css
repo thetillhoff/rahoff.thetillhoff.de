@@ -55,6 +55,7 @@ main:focus { outline: none; }
 .brand { display: block; line-height: 0; }
 .menu { display: flex; flex-wrap: wrap; gap: 0 var(--space-md); list-style: none; margin: 0; padding: 0; }
 .menu a { display: block; padding: var(--space-sm) var(--space-xs); min-height: 44px; line-height: 28px; white-space: nowrap; color: var(--color-ink); text-decoration: none; font-weight: 500; border-bottom: 3px solid transparent; }
+.menu-icon { margin-right: var(--space-xs); }
 .menu a:hover { border-bottom-color: var(--color-line); }
 .menu a[aria-current="page"] { color: var(--color-accent); border-bottom-color: var(--color-accent); }
 

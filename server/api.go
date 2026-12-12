@@ -54,6 +54,8 @@ func (a *App) fail(w http.ResponseWriter, err error) {
 		jsonError(w, 400, "cycle", "Eine Seite kann nicht unter sich selbst liegen.")
 	case errors.Is(err, ErrPageNameTaken):
 		jsonError(w, 409, "name_taken", "Auf dieser Ebene gibt es schon eine Seite mit diesem Namen.")
+	case errors.Is(err, ErrBadSymbol):
+		jsonError(w, 400, "bad_symbol", "Bitte ein einzelnes Emoji eingeben, zum Beispiel 💎.")
 	case errors.Is(err, ErrInvalid):
 		writeJSON(w, 400, map[string]string{"error": "invalid", "message": "Die Eingabe ist ungültig.", "detail": err.Error()})
 	default:
@@ -80,7 +82,7 @@ func idOr404(w http.ResponseWriter, r *http.Request) (int64, bool) {
 
 func pageJSON(p Page) map[string]any {
 	return map[string]any{
-		"id": p.ID, "parent_id": p.ParentID, "layout": p.Layout, "title": p.Title, "slug": p.Slug, "url": pagePath(p),
+		"id": p.ID, "parent_id": p.ParentID, "layout": p.Layout, "icon": p.Icon, "title": p.Title, "slug": p.Slug, "url": pagePath(p),
 		"position": p.Position, "visible": p.Visible, "cover_photo_id": p.CoverPhotoID, "updated_at": p.UpdatedAt,
 	}
 }
@@ -191,6 +193,7 @@ func (a *App) apiPatchPage(w http.ResponseWriter, r *http.Request, sess Session)
 		Title        *string `json:"title"`
 		Visible      *bool   `json:"visible"`
 		CoverPhotoID *int64  `json:"cover_photo_id"`
+		Icon         *string `json:"icon"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
@@ -207,6 +210,12 @@ func (a *App) apiPatchPage(w http.ResponseWriter, r *http.Request, sess Session)
 	}
 	if in.Title != nil {
 		if err := a.store.setTitle(ctx, id, *in.Title); err != nil {
+			a.fail(w, err)
+			return
+		}
+	}
+	if in.Icon != nil {
+		if err := a.store.setIcon(ctx, id, *in.Icon); err != nil {
 			a.fail(w, err)
 			return
 		}

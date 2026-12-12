@@ -6,11 +6,14 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 var (
-	ErrCycle = errors.New("a page cannot move below itself")
-	ErrRoot  = errors.New("the start page cannot be moved, hidden or deleted")
+	ErrCycle     = errors.New("a page cannot move below itself")
+	ErrRoot      = errors.New("the start page cannot be moved, hidden or deleted")
+	ErrBadSymbol = invalid("the symbol must be one emoji")
 	// ErrPageNameTaken: the address (path) of the page is used by another page.
 	ErrPageNameTaken = errors.New("a page with this name exists on this level")
 )
@@ -36,6 +39,7 @@ type Page struct {
 	Layout, Title string
 	Slug          string
 	Path          string // absolute address, unique among live pages
+	Icon          string // one emoji for the main menu, or empty
 	Position      int
 	Visible       bool
 	CoverPhotoID  *int64
@@ -48,14 +52,14 @@ type TreeNode struct {
 	Children []TreeNode
 }
 
-const pageColumns = `id, parent_id, layout, title, slug, path, position, visible, cover_photo_id, updated_at, deleted_at`
+const pageColumns = `id, parent_id, layout, title, slug, path, position, visible, cover_photo_id, updated_at, deleted_at, icon`
 
 type rowScanner interface{ Scan(dest ...any) error }
 
 func scanPage(r rowScanner) (Page, error) {
 	var p Page
 	var parent, cover, deleted sql.NullInt64
-	if err := r.Scan(&p.ID, &parent, &p.Layout, &p.Title, &p.Slug, &p.Path, &p.Position, &p.Visible, &cover, &p.UpdatedAt, &deleted); err != nil {
+	if err := r.Scan(&p.ID, &parent, &p.Layout, &p.Title, &p.Slug, &p.Path, &p.Position, &p.Visible, &cover, &p.UpdatedAt, &deleted, &p.Icon); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Page{}, ErrNotFound
 		}
@@ -239,6 +243,27 @@ func (s *Store) setVisible(ctx context.Context, id int64, v bool) error {
 		return ErrRoot
 	}
 	res, err := s.db.ExecContext(ctx, `UPDATE pages SET visible = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`, v, s.now().Unix(), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// setIcon sets the symbol before the name in the main menu. An empty symbol removes it.
+func (s *Store) setIcon(ctx context.Context, id int64, icon string) error {
+	icon = strings.TrimSpace(icon)
+	if utf8.RuneCountInString(icon) > 8 {
+		return ErrBadSymbol
+	}
+	for _, r := range icon {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsSpace(r) || unicode.IsControl(r) || strings.ContainsRune("<>&\"'", r) {
+			return ErrBadSymbol
+		}
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE pages SET icon = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`, icon, s.now().Unix(), id)
 	if err != nil {
 		return err
 	}

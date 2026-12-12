@@ -92,7 +92,7 @@ func (a *App) menu(r *http.Request, current *Page) ([]MenuItem, error) {
 	}
 	var out []MenuItem
 	for _, p := range top {
-		out = append(out, MenuItem{URL: pagePath(p), Title: p.Title, Current: p.ID == currentTop})
+		out = append(out, MenuItem{URL: pagePath(p), Title: p.Title, Icon: p.Icon, Current: p.ID == currentTop})
 	}
 	return out, nil
 }

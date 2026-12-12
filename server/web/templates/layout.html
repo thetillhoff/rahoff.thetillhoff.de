@@ -18,7 +18,7 @@
     <a class="brand" href="/"><img src="/static/logo.svg" alt="RaHoff – Startseite" width="120" height="48"></a>
     <nav aria-label="Hauptmenü">
       <ul class="menu">
-        {{range .Menu}}<li><a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{.Title}}</a></li>
+        {{range .Menu}}<li><a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{if .Icon}}<span class="menu-icon" aria-hidden="true">{{.Icon}}</span>{{end}}{{.Title}}</a></li>
         {{end}}<li><a href="{{.Mailto}}">Kontakt</a></li>
       </ul>
     </nav>

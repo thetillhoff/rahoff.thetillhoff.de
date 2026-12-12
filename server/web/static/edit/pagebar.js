@@ -19,6 +19,19 @@ export function pageBar(ctx, page) {
       history.replaceState(null, '', r.url);
       await ctx.refresh();
     });
+    // The symbol shows before the name in the main menu only, so only a page in the main menu has the field.
+    const symbol = page.parent_id === 1 ? h('label', { class: 'bar-field' }, 'Symbol im Menü ',
+      h('input', { type: 'text', class: 'field page-symbol', value: page.icon || '', maxlength: 16, size: 4, list: 'symbol-ideas', 'aria-describedby': 'symbol-hint' }),
+      h('datalist', { id: 'symbol-ideas' }, ['💎', '🎨', '🔨', '⚡', '✉'].map((e) => h('option', { value: e }))),
+      h('span', { id: 'symbol-hint', class: 'hint' }, ' Ein Emoji, nur im Hauptmenü. Leer lassen für keins.')) : null;
+    if (symbol) {
+      const input = symbol.querySelector('input');
+      input.addEventListener('change', async () => {
+        const r = await save('icon', 'PATCH', `/api/pages/${ctx.pageId}`, { icon: input.value.trim() }, input);
+        if (!r) { if (!hasUnsaved()) input.value = page.icon || ''; return; }
+        await ctx.refresh();
+      });
+    }
     const visible = h('input', { type: 'checkbox', role: 'switch' });
     visible.checked = page.visible;
     visible.addEventListener('change', async () => {
@@ -27,6 +40,7 @@ export function pageBar(ctx, page) {
     });
     bar.append(
       h('label', { class: 'bar-field' }, 'Titel ', title),
+      ...(symbol ? [symbol] : []),
       h('label', { class: 'bar-switch' }, visible, ' Sichtbar'),
       h('button', { type: 'button', class: 'button button--plain', onclick: () => moveDialog(ctx) }, 'Verschieben nach …'),
       h('button', { type: 'button', class: 'button button--danger', onclick: () => deleteDialog(ctx) }, 'Löschen'));
