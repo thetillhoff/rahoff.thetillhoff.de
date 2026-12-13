@@ -42,6 +42,7 @@ make down
 - Impressum and Datenschutz are ordinary free-layout pages (`/impressum`, `/datenschutz`, seeded by migration 0010). `footerPaths` in `site.go` moves them from the main menu to the footer. The editor changes their text like any page. A hidden or deleted one leaves the footer.
 - A new page starts hidden. A hidden page hides its subpages.
 - A page has a layout (`pages.layout`): `werk` (fixed blocks: photos, execution, description), `category` (fixed: text and the grid of subpages) or `free` (blocks in any order). Only the start page and categories take subpages. The API refuses to add, move or remove blocks of a fixed layout (`requireFreeLayout`), so every werk and category looks the same.
+- The main menu is a `popover` panel with a "Menü" button below 44rem and a plain row above it (CSS only, no script: the content security policy forbids inline script).
 - The start page shows its content in a centered column with left-aligned text (`main.start`, CSS only). A top-level page can have one emoji before its name in the main menu (`pages.icon`), never on the page itself.
 - A visible page without content shows "Hier gibt es bisher noch keine Inhalte..." under the heading (`BlockView.Filled`). Edit mode hides it.
 - A new route needs a login or an entry in `publicRoutes` (`routes_test.go`). Every account action passes `confirmed` (a passkey prompt bound to session, action and target).
