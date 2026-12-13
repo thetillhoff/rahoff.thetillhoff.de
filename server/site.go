@@ -22,7 +22,7 @@ var templates = func() map[string]*template.Template {
 		}
 		return &tableData{Head: head, Rows: rows}
 	}}
-	for _, name := range []string{"page", "notfound", "imprint", "privacy", "visitors", "trash", "users", "account"} {
+	for _, name := range []string{"page", "notfound", "visitors", "trash", "users", "account"} {
 		m[name] = template.Must(template.New(name).Funcs(funcs).ParseFS(templateFiles, "web/templates/layout.html", "web/templates/"+name+".html"))
 	}
 	return m
@@ -48,12 +48,12 @@ func securityHeaders(next http.Handler) http.Handler {
 }
 
 func (a *App) render(w http.ResponseWriter, r *http.Request, status int, name string, d PageData) {
-	menu, err := a.menu(r, d.Page)
+	menu, footer, err := a.menu(r, d.Page)
 	if err != nil {
 		http.Error(w, "internal server error", 500)
 		return
 	}
-	d.Menu, d.ContactEmail = menu, a.cfg.ContactEmail
+	d.Menu, d.Footer, d.ContactEmail = menu, footer, a.cfg.ContactEmail
 	if d.Mailto == "" {
 		d.Mailto = mailtoURL(a.cfg.ContactEmail, "")
 	}
@@ -73,28 +73,35 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, status int, name st
 	}
 }
 
+// footerPaths are the top-level pages that the footer shows instead of the main menu.
+var footerPaths = map[string]bool{"/impressum": true, "/datenschutz": true}
+
 // menu lists the visible top-level pages. The page itself or its top-level ancestor is current.
-func (a *App) menu(r *http.Request, current *Page) ([]MenuItem, error) {
+func (a *App) menu(r *http.Request, current *Page) (menu, footer []MenuItem, err error) {
 	top, err := a.store.children(r.Context(), 1, false)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var currentTop int64
 	if current != nil {
 		chain, err := a.store.ancestors(r.Context(), current.ID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		chain = append(chain, *current)
 		if len(chain) > 1 {
 			currentTop = chain[1].ID
 		}
 	}
-	var out []MenuItem
 	for _, p := range top {
-		out = append(out, MenuItem{URL: pagePath(p), Title: p.Title, Icon: p.Icon, Current: p.ID == currentTop})
+		item := MenuItem{URL: pagePath(p), Title: p.Title, Icon: p.Icon, Current: p.ID == currentTop}
+		if footerPaths[p.Path] {
+			footer = append(footer, item)
+		} else {
+			menu = append(menu, item)
+		}
 	}
-	return out, nil
+	return menu, footer, nil
 }
 
 func (a *App) notFound(w http.ResponseWriter, r *http.Request) {
@@ -180,12 +187,6 @@ func (a *App) showPage(w http.ResponseWriter, r *http.Request, p Page) {
 		a.record(r, id)
 	}
 	a.render(w, r, http.StatusOK, "page", d)
-}
-
-func (a *App) legal(name, title string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		a.render(w, r, http.StatusOK, name, PageData{DocTitle: title + " – RaHoff"})
-	}
 }
 
 // media serves one version of a photo. A photo of a page that visitors cannot see is served to editors only.

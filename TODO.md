@@ -3,7 +3,8 @@
 ## Go-live (needs the operator)
 
 - Create the first invites. Switch off Netlify after the check.
-- Check the Impressum and Datenschutz texts (legal check by the operator).
+- Check the Impressum and Datenschutz texts (legal check by the operator). They are pages now: the editor changes them in the browser.
+- A fresh import creates no Impressum or Datenschutz page: migration 0010 seeds them only on a site with pages. Add them to the import if a rebuild is planned.
 - First deploy of the layouts: the startup step `normalizeLayouts` rewrites the blocks of every werk and category. It ran on local data only. After the deploy, open a ring, "Schmuck" and "Ringe" and check the text and the photos. Blocks that did not fit are in the trash.
 
 ## Open questions

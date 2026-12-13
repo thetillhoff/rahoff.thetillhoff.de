@@ -15,8 +15,6 @@ var publicRoutes = map[string]bool{
 	"GET /static/{ver}/{file...}":        true,
 	"GET /robots.txt":                    true,
 	"GET /media/{id}/{file}":             true, // checks visibility itself
-	"GET /imprint":                       true,
-	"GET /privacy":                       true,
 	"GET /login":                         true,
 	"GET /invite":                        true, // the token is behind "#"
 	"GET /api/session":                   true, // answers 401 itself

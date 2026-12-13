@@ -19,7 +19,7 @@ var (
 )
 
 // reservedTopSlugs are the first path segments that belong to fixed routes.
-var reservedTopSlugs = map[string]bool{"edit": true, "api": true, "static": true, "media": true, "login": true, "invite": true, "imprint": true, "privacy": true, "healthz": true}
+var reservedTopSlugs = map[string]bool{"edit": true, "api": true, "static": true, "media": true, "login": true, "invite": true, "healthz": true}
 
 const (
 	LayoutWerk     = "werk"     // fixed: photos, execution, description

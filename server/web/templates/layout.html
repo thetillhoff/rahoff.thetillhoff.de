@@ -43,7 +43,7 @@
 </main>
 <footer class="site-footer">
   <div class="wrap footer-row">
-    <p><a href="/imprint">Impressum</a> <a href="/privacy">Datenschutz</a></p>
+    <p>{{range .Footer}}<a href="{{.URL}}">{{.Title}}</a> {{end}}</p>
     <p>© RaHoff</p>
   </div>
 </footer>

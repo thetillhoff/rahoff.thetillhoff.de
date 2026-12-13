@@ -102,8 +102,6 @@ func (a *App) router() *router {
 	mux.Handle("GET /static/{ver}/{file...}", staticHandler())
 	mux.HandleFunc("GET /robots.txt", robots)
 	mux.HandleFunc("GET /media/{id}/{file}", a.media)
-	mux.HandleFunc("GET /imprint", a.legal("imprint", "Impressum"))
-	mux.HandleFunc("GET /privacy", a.legal("privacy", "Datenschutz"))
 	mux.Handle("GET /edit/visitors", a.requireUser(http.HandlerFunc(a.statsPage)))
 	mux.Handle("GET /edit/trash", a.requireUser(http.HandlerFunc(a.trashPage)))
 	mux.Handle("GET /edit/users", a.requireUser(http.HandlerFunc(a.usersPage)))

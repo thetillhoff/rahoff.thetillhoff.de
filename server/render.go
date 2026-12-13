@@ -89,6 +89,7 @@ type PageData struct {
 	DocTitle, Description string
 	NoIndex               bool
 	Menu                  []MenuItem
+	Footer                []MenuItem
 	Crumbs                []MenuItem
 	Page                  *Page
 	IsRoot                bool

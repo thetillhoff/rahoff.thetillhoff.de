@@ -299,15 +299,31 @@ func TestOldRoutesAre404(t *testing.T) {
 	}
 }
 
-func TestLegalPages(t *testing.T) {
+// The migration seeds the legal pages only on a site that already has pages.
+func TestLegalPagesMigration(t *testing.T) {
 	a := newAuthApp(t)
-	imp := get(a, "/imprint")
+	if get(a, "/impressum").Code != 404 {
+		t.Fatal("an empty site has no legal pages")
+	}
+	mk(t, a.store, 1, "free", "Schmuck")
+	sql, err := migrationFS.ReadFile("migrations/0010_legal_pages.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.store.db.Exec(string(sql)); err != nil {
+		t.Fatal(err)
+	}
+	imp := get(a, "/impressum")
 	if imp.Code != 200 || !strings.Contains(imp.Body.String(), "§ 5 DDG") || !strings.Contains(imp.Body.String(), "Rainer Hoffmann") {
 		t.Fatalf("impressum %d", imp.Code)
 	}
-	dsg := get(a, "/privacy")
+	dsg := get(a, "/datenschutz")
 	if dsg.Code != 200 || !strings.Contains(dsg.Body.String(), "Cloudflare") || !strings.Contains(dsg.Body.String(), "90 Tage") {
 		t.Fatalf("datenschutz %d", dsg.Code)
+	}
+	body := get(a, "/").Body.String()
+	if !strings.Contains(body, `<a href="/impressum">Impressum</a>`) || strings.Contains(body, `<li><a href="/impressum"`) {
+		t.Fatal("impressum must be in the footer only")
 	}
 }
 

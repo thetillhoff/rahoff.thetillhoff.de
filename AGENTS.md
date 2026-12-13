@@ -34,11 +34,12 @@ make down
 
 ## Rules
 
-- Fixed routes and template names are English (`/login`, `/invite`, `/imprint`, `/privacy`, `/edit/...`), only the text is German. The address of a page is its path of titles as entered (`/schmuck/ringe/eichenstein`), unique per level (`pages.path`, kept by `repath`). The first segment must not be a fixed route (`reservedTopSlugs` in `pages.go`: add a new top-level route there). An old address, also with an id, gives 404, with no redirect.
+- Fixed routes and template names are English (`/login`, `/invite`, `/edit/...`), only the text is German. The address of a page is its path of titles as entered (`/schmuck/ringe/eichenstein`), unique per level (`pages.path`, kept by `repath`). The first segment must not be a fixed route (`reservedTopSlugs` in `pages.go`: add a new top-level route there). An old address, also with an id, gives 404, with no redirect.
 - The content security policy forbids inline script and inline style. A value that varies per block (grid columns, alignment) comes from a class such as `grid--d3`, never from `style=`.
 - Every change of a page passes `requireLock` (a lock belongs to one login session). Every request that changes state passes `sameSiteOnly`. Tree changes also pass `checkSubtreeFree`.
 - Static files are served at `/static/<hash>/...` (`assetVersion`, template function `static`). Cloudflare keeps assets for hours whatever the origin sends, so an unversioned address pairs a new page with an old style: the gallery then shows as a plain list. A script reaches its siblings with relative imports or `import.meta.url`, never with `/static/...`.
 - Public photos are cached for one day, not as `immutable`: a CDN keeps a photo of a hidden page for that long. The origin answers 404 at once.
+- Impressum and Datenschutz are ordinary free-layout pages (`/impressum`, `/datenschutz`, seeded by migration 0010). `footerPaths` in `site.go` moves them from the main menu to the footer. The editor changes their text like any page. A hidden or deleted one leaves the footer.
 - A new page starts hidden. A hidden page hides its subpages.
 - A page has a layout (`pages.layout`): `werk` (fixed blocks: photos, execution, description), `category` (fixed: text and the grid of subpages) or `free` (blocks in any order). Only the start page and categories take subpages. The API refuses to add, move or remove blocks of a fixed layout (`requireFreeLayout`), so every werk and category looks the same.
 - The start page shows its content in a centered column with left-aligned text (`main.start`, CSS only). A top-level page can have one emoji before its name in the main menu (`pages.icon`), never on the page itself.
