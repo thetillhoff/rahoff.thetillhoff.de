@@ -62,6 +62,16 @@ main.start .prose { max-width: 50rem; }
 .menu { display: flex; flex-wrap: wrap; gap: 0 var(--space-md); list-style: none; margin: 0; padding: 0; }
 .menu a { display: block; padding: var(--space-sm) var(--space-xs); min-height: 44px; line-height: 28px; white-space: nowrap; color: var(--color-ink); text-decoration: none; font-weight: 500; border-bottom: 3px solid transparent; }
 .menu-icon { margin-right: var(--space-xs); }
+/* A popover panel on a phone, the plain row from 44rem: no script needed. */
+.menu-toggle, .menu-close { min-height: 44px; padding: var(--space-sm) var(--space-md); background: none; color: var(--color-ink); border: 2px solid var(--color-accent); border-radius: var(--radius); font: inherit; font-weight: 600; cursor: pointer; }
+.menu-panel { position: fixed; inset: 0 0 auto 0; width: 100%; max-height: 100dvh; margin: 0; padding: var(--space-md); overflow: auto; background: var(--color-paper); color: var(--color-ink); border: 0; border-bottom: 2px solid var(--color-accent); }
+.menu-panel .menu { flex-direction: column; margin-top: var(--space-sm); }
+.menu-panel .menu a { padding-inline: var(--space-sm); }
+@media (min-width: 44rem) {
+  .menu-toggle, .menu-close { display: none; }
+  .menu-panel { display: block; position: static; width: auto; max-height: none; margin: 0; padding: 0; overflow: visible; background: none; border: 0; }
+  .menu-panel .menu { flex-direction: row; margin-top: 0; }
+}
 .menu a:hover { border-bottom-color: var(--color-line); }
 .menu a[aria-current="page"] { color: var(--color-accent); border-bottom-color: var(--color-accent); }
 
