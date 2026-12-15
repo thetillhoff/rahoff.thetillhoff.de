@@ -111,9 +111,9 @@ func pagePath(p Page) string {
 
 func mailtoURL(email, subject string) template.URL {
 	if subject == "" {
-		return template.URL("mailto:" + email)
+		return template.URL("mailto:" + mailtoAddr(email))
 	}
-	return template.URL("mailto:" + email + "?subject=" + strings.ReplaceAll(url.QueryEscape(subject), "+", "%20"))
+	return template.URL("mailto:" + mailtoAddr(email) + "?subject=" + strings.ReplaceAll(url.QueryEscape(subject), "+", "%20"))
 }
 
 // photoView builds the tag data for one photo from its ready versions. sizes tells the browser how wide it will be shown.
@@ -379,4 +379,9 @@ func excerpt(blocks []BlockView) string {
 		}
 	}
 	return ""
+}
+
+// Cloudflare rewrites a literal address in a mailto link to a script-decoded link, and the content security policy blocks that script.
+func mailtoAddr(email string) string {
+	return strings.ReplaceAll(email, "@", "%40")
 }

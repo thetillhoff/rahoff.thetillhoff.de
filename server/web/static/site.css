@@ -184,3 +184,9 @@ th.num, td.num { text-align: right; padding-right: 0; font-variant-numeric: tabu
 .chart details { margin-top: var(--space-sm); }
 .chart summary { cursor: pointer; padding-block: var(--space-sm); }
 @media (max-width: 40rem) { .chart .axis { font-size: 20px; } }
+/* Browsers without popover (before Safari 17): show the menu as a plain list and hide the buttons that do nothing. */
+@supports not selector(:popover-open) {
+  .menu-toggle, .menu-close { display: none; }
+  .menu-panel { position: static; width: auto; max-height: none; padding: 0; border: 0; }
+  .menu-panel .menu { flex-direction: row; margin-top: 0; }
+}
