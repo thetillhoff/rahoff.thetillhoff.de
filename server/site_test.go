@@ -53,7 +53,7 @@ func TestRootRenders(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(body, "<title>RaHoff</title>") || !strings.Contains(body, `lang="de"`) {
 		t.Fatalf("%d\n%s", rec.Code, body)
 	}
-	if !strings.Contains(body, ">Schmuck</a>") || !strings.Contains(body, `href="mailto:x@y.de?subject=Anfrage"`) {
+	if !strings.Contains(body, ">Schmuck</a>") || !strings.Contains(body, `href="mailto:x%40y.de?subject=Anfrage"`) {
 		t.Fatalf("menu or contact link missing:\n%s", body)
 	}
 }
@@ -482,14 +482,5 @@ func TestHiddenNoticeNamesTheReason(t *testing.T) {
 	body = get(a, pageURL(leaf), cookie).Body.String()
 	if !strings.Contains(body, "Sie ist auf unsichtbar gestellt") || strings.Contains(body, "übergeordnete Seite") {
 		t.Fatalf("own switch only:\n%s", body)
-	}
-}
-
-func TestMailtoLinksExcludedFromCloudflareRewrite(t *testing.T) {
-	a := newAuthApp(t)
-	p := visible(t, a.store, 1, "werk", "Ring")
-	body := get(a, pageURL(p)).Body.String()
-	if strings.Count(body, "<!--email_off-->") != 2 || strings.Count(body, "<!--/email_off-->") != 2 {
-		t.Fatalf("both mailto links need the email_off markers:\n%s", body)
 	}
 }
