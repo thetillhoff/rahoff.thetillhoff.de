@@ -39,10 +39,10 @@ make down
 - Every change of a page passes `requireLock` (a lock belongs to one login session). Every request that changes state passes `sameSiteOnly`. Tree changes also pass `checkSubtreeFree`.
 - Static files are served at `/static/<hash>/...` (`assetVersion`, template function `static`). Cloudflare keeps assets for hours whatever the origin sends, so an unversioned address pairs a new page with an old style: the gallery then shows as a plain list. A script reaches its siblings with relative imports or `import.meta.url`, never with `/static/...`.
 - Public photos are cached for one day, not as `immutable`: a CDN keeps a photo of a hidden page for that long. The origin answers 404 at once.
-- Impressum and Datenschutz are ordinary free-layout pages (`/impressum`, `/datenschutz`, seeded by migration 0010). `footerPaths` in `site.go` moves them from the main menu to the footer. The editor changes their text like any page. A hidden or deleted one leaves the footer.
+- Impressum and Datenschutz are ordinary free-layout pages (`/impressum`, `/datenschutz`, seeded by migration 0010). `footerPaths` in `site.go` moves them from the main menu to the footer and keeps them out of the start page grid. The editor changes their text like any page. A hidden or deleted one leaves the footer.
 - A new page starts hidden. A hidden page hides its subpages.
 - A page has a layout (`pages.layout`): `werk` (fixed blocks: photos, execution, description), `category` (fixed: text and the grid of subpages) or `free` (blocks in any order). Only the start page and categories take subpages. The API refuses to add, move or remove blocks of a fixed layout (`requireFreeLayout`), so every werk and category looks the same.
-- The main menu is a `popover` panel with a "Menü" button below 44rem and a plain row above it (CSS only, no script: the content security policy forbids inline script).
+- The main menu is a `popover` panel with a "Menü" button below 44rem and a plain row above it (CSS only, no script: the content security policy forbids inline script). A browser without `popover` support (before Safari 17) gets the plain row at every width (`@supports not selector(:popover-open)`).
 - The start page shows its content in a centered column with left-aligned text (`main.start`, CSS only). A top-level page can have one emoji before its name in the main menu (`pages.icon`), never on the page itself.
 - A visible page without content shows "Hier gibt es bisher noch keine Inhalte..." under the heading (`BlockView.Filled`). Edit mode hides it.
 - A new route needs a login or an entry in `publicRoutes` (`routes_test.go`). Every account action passes `confirmed` (a passkey prompt bound to session, action and target).
@@ -69,7 +69,7 @@ Each line: what, why, and what would reopen it. The design and plan documents ar
 - Changes save live, no publish step: simplest for a non-technical editor. Reopen if he wants to try a rearrangement and discard it.
 - Deleted pages, blocks and photos stay 30 days in the trash: he can undo a mistake himself, a backup restore needs the operator.
 - Text is stored as allowlisted HTML (`sanitize.go`). The editor is a text field with the HTML, buttons that put tags around the selection, and a live preview (`richtext.js`; its tag list must match `allowedTags`). A visual editor (`execCommand`) added paragraphs around list items and was dropped. Reopen if the editor cannot work with tags.
-- Inquiries are a `mailto:` link: no mail setup and no stored form data.
+- Inquiries are a `mailto:` link: no mail setup and no stored form data. Write the link plainly. Cloudflare email protection stays on: it rewrites the address, and its decode script is same-origin, so the content security policy allows it. Do not add `email_off` or encode the address.
 - Own server-side statistics, not Umami: Umami drops bots, and the visitor country comes from the Cloudflare header (the host runs through the Cloudflare proxy).
 - Passkeys require user verification: it worked with the same password manager on `manga-scraper`. Reopen if a device cannot sign in.
 - Local drafts belong to one sign-in and are removed with it: nothing typed stays behind on a shared device. Reopen if a crash loses work that matters.
