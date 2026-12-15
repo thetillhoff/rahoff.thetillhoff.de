@@ -38,6 +38,6 @@
 {{if eq .Page.Layout "werk"}}{{template "werk" .Blocks}}{{else}}{{range .Blocks}}{{template "block" .}}
 {{end}}{{end}}
 <p class="inquiry">
-  <a class="button" href="{{.Mailto}}">Anfragen</a>
+  {{emailOff}}<a class="button" href="{{.Mailto}}">Anfragen</a>{{emailOn}}
 </p>
 {{end}}

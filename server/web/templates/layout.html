@@ -21,7 +21,7 @@
       <button type="button" class="menu-close" popovertarget="menu" popovertargetaction="hide">Schließen</button>
       <ul class="menu">
         {{range .Menu}}<li><a href="{{.URL}}"{{if .Current}} aria-current="page"{{end}}>{{if .Icon}}<span class="menu-icon" aria-hidden="true">{{.Icon}}</span>{{end}}{{.Title}}</a></li>
-        {{end}}<li><a href="{{.Mailto}}">Kontakt</a></li>
+        {{end}}<li>{{emailOff}}<a href="{{.Mailto}}">Kontakt</a>{{emailOn}}</li>
       </ul>
     </nav>
     {{if .Editor}}<div class="admin">
