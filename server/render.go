@@ -309,6 +309,9 @@ func (s *Store) blockViews(ctx context.Context, p Page, editor bool) ([]BlockVie
 					return nil, err
 				}
 				for _, k := range kids {
+					if footerPaths[k.Path] {
+						continue
+					}
 					c, err := s.cardView(ctx, k, sizes)
 					if err != nil {
 						return nil, err

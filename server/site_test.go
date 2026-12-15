@@ -325,6 +325,9 @@ func TestLegalPagesMigration(t *testing.T) {
 	if !strings.Contains(body, `<a href="/impressum">Impressum</a>`) || strings.Contains(body, `<li><a href="/impressum"`) {
 		t.Fatal("impressum must be in the footer only")
 	}
+	if strings.Count(body, `href="/impressum"`) != 1 || strings.Count(body, `href="/datenschutz"`) != 1 {
+		t.Fatalf("legal pages must not be cards in the start grid:\n%s", body)
+	}
 }
 
 func TestRobots(t *testing.T) {
