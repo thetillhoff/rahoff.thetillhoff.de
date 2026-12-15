@@ -53,7 +53,7 @@ func TestRootRenders(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(body, "<title>RaHoff</title>") || !strings.Contains(body, `lang="de"`) {
 		t.Fatalf("%d\n%s", rec.Code, body)
 	}
-	if !strings.Contains(body, ">Schmuck</a>") || !strings.Contains(body, `href="mailto:x%40y.de?subject=Anfrage"`) {
+	if !strings.Contains(body, ">Schmuck</a>") || !strings.Contains(body, `href="mailto:x@y.de?subject=Anfrage"`) {
 		t.Fatalf("menu or contact link missing:\n%s", body)
 	}
 }
