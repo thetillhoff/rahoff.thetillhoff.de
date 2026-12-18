@@ -57,8 +57,8 @@ main.start .prose { max-width: 50rem; }
 .skip:focus { transform: none; }
 
 .site-header { border-bottom: 2px solid var(--color-accent); }
-.header-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm) var(--space-lg); padding-block: var(--space-sm); }
-.brand { display: block; line-height: 0; }
+.header-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); padding-block: var(--space-sm); }
+.brand { display: block; line-height: 0; margin-right: auto; }
 .menu { display: flex; flex-wrap: wrap; gap: 0 var(--space-md); list-style: none; margin: 0; padding: 0; }
 .menu a { display: block; padding: var(--space-sm) var(--space-xs); min-height: 44px; line-height: 28px; white-space: nowrap; color: var(--color-ink); text-decoration: none; font-weight: 500; border-bottom: 3px solid transparent; }
 .menu-icon { margin-right: var(--space-xs); }
@@ -69,7 +69,8 @@ main.start .prose { max-width: 50rem; }
 .menu-panel .menu a { padding-inline: var(--space-sm); }
 @media (min-width: 44rem) {
   .menu-toggle, .menu-close { display: none; }
-  .menu-panel { display: block; position: static; width: auto; max-height: none; margin: 0; padding: 0; overflow: visible; background: none; border: 0; }
+  .header-row { flex-wrap: nowrap; gap: var(--space-lg); }
+  .menu-panel { display: block; position: static; flex: 1 1 0; min-width: 0; width: auto; max-height: none; margin: 0; padding: 0; overflow: visible; background: none; border: 0; }
   .menu-panel .menu { flex-direction: row; margin-top: 0; }
 }
 .menu a:hover { border-bottom-color: var(--color-line); }
@@ -187,6 +188,6 @@ th.num, td.num { text-align: right; padding-right: 0; font-variant-numeric: tabu
 /* Browsers without popover (before Safari 17): show the menu as a plain list and hide the buttons that do nothing. */
 @supports not selector(:popover-open) {
   .menu-toggle, .menu-close { display: none; }
-  .menu-panel { position: static; width: auto; max-height: none; padding: 0; border: 0; }
+  .menu-panel { position: static; flex: 1 1 0; min-width: 0; width: auto; max-height: none; padding: 0; border: 0; }
   .menu-panel .menu { flex-direction: row; margin-top: 0; }
 }

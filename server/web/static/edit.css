@@ -5,13 +5,14 @@
   --color-ok: #0a6b2d;
 }
 
-.admin { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-sm); margin-left: auto; }
-.admin-menu { position: relative; }
+.admin { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-sm); }
+/* The list hangs from the header row, not from the button: the button can wrap to a second row on a narrow phone. */
+.header-row { position: relative; }
 .admin-menu summary { list-style: none; }
 .admin-menu summary::-webkit-details-marker { display: none; }
 .admin-menu summary::after { content: " ▾"; }
 .admin-menu[open] summary::after { content: " ▴"; }
-.admin-list { position: absolute; right: 0; top: calc(100% + var(--space-xs)); z-index: 20; min-width: 12rem; margin: 0; padding: var(--space-xs); list-style: none; background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius); box-shadow: 0 4px 12px rgb(0 0 0 / 0.12); }
+.admin-list { position: absolute; right: var(--space-md); top: calc(100% - var(--space-xs)); z-index: 20; min-width: 12rem; margin: 0; padding: var(--space-xs); list-style: none; background: var(--color-paper); border: 1px solid var(--color-line); border-radius: var(--radius); box-shadow: 0 4px 12px rgb(0 0 0 / 0.12); }
 .admin-list a, .admin-list button { display: block; width: 100%; min-height: 44px; padding: var(--space-sm) var(--space-md); line-height: 28px; text-align: left; font: inherit; color: var(--color-ink); background: none; border: 0; border-radius: var(--radius); text-decoration: none; cursor: pointer; }
 .admin-list a:hover, .admin-list button:hover { background: var(--color-wash); }
 .lock-notice .link-button { font: inherit; }
@@ -38,6 +39,7 @@ label .field { display: block; width: 100%; margin-top: var(--space-xs); }
 .page-bar .page-title { flex: 1; }
 .bar-switch { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; }
 .bar-switch input { width: 1.25rem; height: 1.25rem; }
+.edit-status:empty { display: none; }
 .edit-status { font-size: var(--text-sm); color: var(--color-ok); }
 .edit-status[data-kind="warn"] { color: var(--color-unsaved); font-weight: 600; }
 .edit-status[data-kind="error"] { color: var(--color-danger); font-weight: 600; }
