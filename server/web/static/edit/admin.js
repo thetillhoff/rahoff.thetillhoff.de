@@ -11,7 +11,8 @@ document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.ta
 menu.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { close(); $('summary', menu).focus(); }
 });
-menu.addEventListener('focusout', (e) => { if (menu.open && !menu.contains(e.relatedTarget)) close(); });
+// Touch browsers (Safari) do not focus a tapped link: relatedTarget is null then, and closing would swallow the tap.
+menu.addEventListener('focusout', (e) => { if (menu.open && e.relatedTarget && !menu.contains(e.relatedTarget)) close(); });
 
 $('#logout').addEventListener('click', async () => {
   try { await api('POST', '/api/logout'); } catch { /* the cookie is gone either way */ }
