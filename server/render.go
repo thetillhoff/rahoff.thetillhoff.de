@@ -109,11 +109,15 @@ func pagePath(p Page) string {
 	return p.Path
 }
 
-func mailtoURL(email, subject string) template.URL {
+func mailtoURL(email, subject, body string) template.URL {
 	if subject == "" {
 		return template.URL("mailto:" + email)
 	}
-	return template.URL("mailto:" + email + "?subject=" + strings.ReplaceAll(url.QueryEscape(subject), "+", "%20"))
+	q := url.Values{"subject": {subject}}
+	if body != "" {
+		q.Set("body", body)
+	}
+	return template.URL("mailto:" + email + "?" + strings.ReplaceAll(q.Encode(), "+", "%20"))
 }
 
 // photoView builds the tag data for one photo from its ready versions. sizes tells the browser how wide it will be shown.

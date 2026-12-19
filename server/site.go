@@ -55,7 +55,7 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, status int, name st
 	}
 	d.Menu, d.Footer, d.ContactEmail = menu, footer, a.cfg.ContactEmail
 	if d.Mailto == "" {
-		d.Mailto = mailtoURL(a.cfg.ContactEmail, "")
+		d.Mailto = mailtoURL(a.cfg.ContactEmail, "", "")
 	}
 	sess, editor := sessionFrom(r.Context())
 	d.Editor = editor
@@ -176,9 +176,9 @@ func (a *App) showPage(w http.ResponseWriter, r *http.Request, p Page) {
 	}
 	if id == 1 {
 		d.DocTitle = "RaHoff"
-		d.Mailto = mailtoURL(a.cfg.ContactEmail, "Anfrage")
+		d.Mailto = mailtoURL(a.cfg.ContactEmail, "Anfrage", "")
 	} else {
-		d.Mailto = mailtoURL(a.cfg.ContactEmail, "Anfrage: "+p.Title)
+		d.Mailto = mailtoURL(a.cfg.ContactEmail, "Anfrage: "+p.Title, "Hallo,\n\nich interessiere mich für „"+p.Title+"“:\n"+a.cfg.Origin+p.Path+"\n\n")
 		for _, c := range crumbs {
 			d.Crumbs = append(d.Crumbs, MenuItem{URL: pagePath(c), Title: map[bool]string{true: "Start", false: c.Title}[c.ID == 1]})
 		}
