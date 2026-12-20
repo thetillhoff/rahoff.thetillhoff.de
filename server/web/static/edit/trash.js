@@ -5,6 +5,7 @@ import { api, ApiError } from './api.js';
 
 const KINDS = { page: 'Seite', block: 'Block', photo: 'Foto' };
 const BLOCKS = { banner: 'Banner', text: 'Text', photos: 'Fotos', grid: 'Raster', card: 'Karte' };
+const HEADS = ['Art', 'Titel', 'Auf Seite', 'Gelöscht am', 'Endgültig entfernt am'];
 const list = $('#trash-list');
 
 async function restore(item, button) {
@@ -40,15 +41,15 @@ async function render() {
     const button = h('button', { type: 'button', class: 'button button--plain' }, 'Wiederherstellen');
     button.addEventListener('click', () => restore(it, button));
     return h('tr', {},
-      h('td', {}, KINDS[it.kind]),
-      h('td', {}, title),
-      h('td', {}, it.kind === 'page' ? '' : it.page_title),
-      h('td', {}, formatTime(it.deleted_at)),
-      h('td', {}, formatTime(it.purge_at)),
+      h('td', { 'data-label': HEADS[0] }, KINDS[it.kind]),
+      h('td', { 'data-label': HEADS[1] }, title),
+      h('td', { 'data-label': HEADS[2] }, it.kind === 'page' ? '' : it.page_title),
+      h('td', { 'data-label': HEADS[3] }, formatTime(it.deleted_at)),
+      h('td', { 'data-label': HEADS[4] }, formatTime(it.purge_at)),
       h('td', {}, button));
   });
   list.replaceChildren(h('table', { class: 'trash-table' },
-    h('thead', {}, h('tr', {}, ['Art', 'Titel', 'Auf Seite', 'Gelöscht am', 'Endgültig entfernt am', ''].map((t) => h('th', { scope: 'col' }, t)))),
+    h('thead', {}, h('tr', {}, [...HEADS, ''].map((t) => h('th', { scope: 'col' }, t)))),
     h('tbody', {}, rows)));
 }
 

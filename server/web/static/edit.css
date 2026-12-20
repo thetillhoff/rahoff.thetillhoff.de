@@ -127,7 +127,8 @@ body.editing .viewer-stage { cursor: default; }
 
 /* tree panel: docked at the left on wide screens, a full-screen sheet on a phone */
 .tree-new { margin-block: var(--space-xs); }
-.tree-panel { display: none; position: fixed; inset: 0; z-index: 30; background: var(--color-paper); padding: var(--space-md) 2.25rem var(--space-md) var(--space-md); overflow-y: auto; }
+/* dvh follows the iOS address bar; with inset alone the sheet keeps the old height and shows the page below it. */
+.tree-panel { display: none; position: fixed; inset: 0 0 auto 0; height: 100dvh; z-index: 30; background: var(--color-paper); padding: var(--space-md) 2.25rem var(--space-md) var(--space-md); overflow-y: auto; }
 body.tree-open .tree-panel { display: block; }
 .tree-tab { position: fixed; left: 0; top: 50%; z-index: 31; width: 1.75rem; height: 4rem; padding: 0; background: var(--color-accent); color: var(--color-on-accent); border: 0; border-radius: 0 var(--radius) var(--radius) 0; font: 700 var(--text-xl) var(--font-body); cursor: pointer; }
 body.tree-open .tree-tab { left: auto; right: 0; border-radius: var(--radius) 0 0 var(--radius); }
@@ -147,7 +148,7 @@ body.tree-open .tree-tab { left: auto; right: 0; border-radius: var(--radius) 0 
 .badge--layout { background: transparent; border: 1px solid var(--color-line); }
 .badge--lock { background: var(--color-notice-bg); color: var(--color-notice-ink); }
 @media (min-width: 70rem) {
-  .tree-panel { inset: 0 auto 0 0; width: var(--tree-width, 22rem); border-right: 1px solid var(--color-line); z-index: 5; }
+  .tree-panel { inset: 0 auto 0 0; height: auto; width: var(--tree-width, 22rem); border-right: 1px solid var(--color-line); z-index: 5; }
   body.tree-open { padding-left: var(--tree-width, 22rem); }
   body.tree-open .tree-tab { left: var(--tree-width, 22rem); right: auto; border-radius: 0 var(--radius) var(--radius) 0; }
   .tree-resize { display: block; position: absolute; top: 0; right: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; }
@@ -174,7 +175,18 @@ dialog.modal h2 { margin-top: 0; }
 .crop-stage { max-height: 60vh; overflow: hidden; }
 .crop-stage img { max-width: 100%; display: block; }
 
-.trash-table { width: 100%; }
+.trash-table { max-width: none; }
+.trash-table th, .trash-table td { overflow-wrap: normal; vertical-align: top; }
+.trash-table td:nth-child(4), .trash-table td:nth-child(5) { white-space: nowrap; }
+/* On a phone each row is a block with labels, so the restore button never scrolls out of view. */
+@media (max-width: 43.99rem) {
+  .trash-table thead { position: absolute; left: -9999px; }
+  .trash-table, .trash-table tbody, .trash-table tr, .trash-table td { display: block; }
+  .trash-table tr { padding-block: var(--space-sm); border-bottom: 1px solid var(--color-line); }
+  .trash-table td { padding: var(--space-xs) 0; border: 0; }
+  .trash-table td[data-label]:not(:empty)::before { content: attr(data-label) ": "; color: var(--color-muted); }
+  .trash-table td[data-label]:empty { display: none; }
+}
 .back { margin-bottom: 0; }
 
 .invite-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
