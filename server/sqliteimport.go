@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -12,8 +13,37 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+var errTargetNotEmpty = errors.New("the target database is not empty")
+
+// migrateFromSQLite moves the data of the SQLite release (rahoff.db and files/ in dataDir) into an empty Postgres
+// database at start, then renames the SQLite file. Remove it with the sqlite dependency after the move (TODO.md).
+func (s *Store) migrateFromSQLite(ctx context.Context, dataDir string) error {
+	if dataDir == "" {
+		return nil
+	}
+	dbFile := filepath.Join(dataDir, "rahoff.db")
+	if _, err := os.Stat(dbFile); os.IsNotExist(err) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	switch err := s.importSQLite(ctx, dbFile, filepath.Join(dataDir, "files")); {
+	case errors.Is(err, errTargetNotEmpty):
+		log.Printf("sqlite: %s found, but Postgres holds data already: left untouched", dbFile)
+		return nil
+	case err != nil:
+		return fmt.Errorf("move from SQLite: %w", err)
+	}
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		if err := os.Rename(dbFile+suffix, dbFile+suffix+".migrated"); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	log.Printf("sqlite: data moved to Postgres, %s renamed to rahoff.db.migrated", dbFile)
+	return nil
+}
+
 // importSQLite copies the data of the last SQLite release into the empty Postgres database: tables, ids and photo files.
-// It is a one-time step for the move to Postgres. Remove it with the sqlite dependency after the go-live (TODO.md).
 func (s *Store) importSQLite(ctx context.Context, dbFile, filesDir string) error {
 	src, err := sql.Open("sqlite", "file:"+dbFile+"?mode=ro")
 	if err != nil {
@@ -29,12 +59,15 @@ func (s *Store) importSQLite(ctx context.Context, dbFile, filesDir string) error
 		return err
 	}
 	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock(7240002)`); err != nil {
+		return err
+	}
 	var pages, blocks int
 	if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM pages), (SELECT COUNT(*) FROM blocks)`).Scan(&pages, &blocks); err != nil {
 		return err
 	}
 	if pages != 1 || blocks != 2 {
-		return fmt.Errorf("the target database is not empty (%d pages, %d blocks)", pages, blocks)
+		return fmt.Errorf("%w (%d pages, %d blocks)", errTargetNotEmpty, pages, blocks)
 	}
 	// The seed rows of the start page come from the source instead.
 	if _, err := tx.ExecContext(ctx, `DELETE FROM blocks; DELETE FROM pages`); err != nil {

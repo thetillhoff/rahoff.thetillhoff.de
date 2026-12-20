@@ -103,3 +103,56 @@ func TestImportSQLiteRefusesOldSchema(t *testing.T) {
 		t.Fatal("want error")
 	}
 }
+
+func TestMigrateFromSQLiteMovesDataOnceAndRenames(t *testing.T) {
+	dir := t.TempDir()
+	lite, err := sql.Open("sqlite", filepath.Join(dir, "rahoff.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lite.Exec(sqliteSchema); err != nil {
+		t.Fatal(err)
+	}
+	lite.Close()
+	s := newTestStore(t)
+	if err := s.migrateFromSQLite(bg, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.page(bg, 2); err != nil {
+		t.Fatalf("page 2 not moved: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "rahoff.db")); !os.IsNotExist(err) {
+		t.Fatalf("the SQLite file must be renamed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "rahoff.db.migrated")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.migrateFromSQLite(bg, dir); err != nil {
+		t.Fatalf("a second start must do nothing: %v", err)
+	}
+}
+
+func TestMigrateFromSQLiteLeavesFileWhenPostgresHasData(t *testing.T) {
+	dir := t.TempDir()
+	lite, _ := sql.Open("sqlite", filepath.Join(dir, "rahoff.db"))
+	lite.Exec(sqliteSchema)
+	lite.Close()
+	s := newTestStore(t)
+	mk(t, s, 1, "werk", "Schon da")
+	if err := s.migrateFromSQLite(bg, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "rahoff.db")); err != nil {
+		t.Fatalf("the file must stay: %v", err)
+	}
+}
+
+func TestMigrateFromSQLiteWithoutDirOrFileIsANoop(t *testing.T) {
+	s := newTestStore(t)
+	if err := s.migrateFromSQLite(bg, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.migrateFromSQLite(bg, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+}

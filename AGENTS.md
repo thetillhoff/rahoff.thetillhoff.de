@@ -26,7 +26,7 @@ make down
 - Postgres holds everything, also the photo bytes (`files.data`). `DATABASE_URL` is required. The migrations run under an advisory lock at start (`migrate`).
 - A photo has one `files` row per width (width 0 is the source). The rows go with the photo (`ON DELETE CASCADE`): the trash sweep needs no file step.
 - One replica for now. Not yet shared between replicas: the passkey ceremonies (`ceremonies`) and the failure counters (`counter`) live in memory.
-- `import-sqlite <db> <files-dir>` copies the data of the last SQLite release into an empty database. It stays until the go-live is done (`TODO.md`).
+- `DATA_DIR` is optional. When `DATA_DIR/rahoff.db` exists at start and Postgres is empty, `migrateFromSQLite` copies it (rows, ids, photo files from `DATA_DIR/files`) and renames it to `rahoff.db.migrated`. The SQLite release before must have run once on that file. The code stays until the move is done (`TODO.md`).
 
 ## Deployment
 
