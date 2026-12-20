@@ -4,14 +4,15 @@
 
 - Cutover is automatic: the first start with `DATA_DIR` and an empty Postgres moves the data. Check a ring page with its photos afterwards.
 - Next change: delete `sqliteimport.go`, its test, `DATA_DIR`, `modernc.org/sqlite`, and in the infra repo the volume (`pvc.yaml`) after the Longhorn volume is no longer needed.
+- Run the browser tests in `server/e2e/` once against Postgres: only `go test` ran on it.
+- Check the live site after the move: sign in with the passkey, edit and save a page, upload a photo.
 - Two replicas: move the passkey ceremonies (`ceremonies` in `webauthn.go`) and the failure counters (`ratelimit.go`) from memory into the database. Check the read-then-write spots (`pathFree`, block and page `position`) under concurrent requests: SQLite had one connection, Postgres has many.
 
 ## Go-live (needs the operator)
 
 - Create the first invites. Switch off Netlify after the check.
 - Check the Impressum and Datenschutz texts (legal check by the operator). They are pages now: the editor changes them in the browser.
-- A fresh import creates no Impressum or Datenschutz page: migration 0010 seeds them only on a site with pages. Add them to the import if a rebuild is planned.
-- First deploy of the layouts: the startup step `normalizeLayouts` rewrites the blocks of every werk and category. It ran on local data only. After the deploy, open a ring, "Schmuck" and "Ringe" and check the text and the photos. Blocks that did not fit are in the trash.
+- A fresh database has no Impressum or Datenschutz page: the schema does not seed them. Add them to the import if a rebuild is planned.
 
 ## Open questions
 
