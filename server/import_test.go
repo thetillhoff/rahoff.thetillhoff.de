@@ -77,7 +77,7 @@ func TestImportedRingHasTextAndPhotos(t *testing.T) {
 		t.Fatalf("text block: %s", text)
 	}
 	var n int
-	s.db.QueryRow(`SELECT COUNT(*) FROM photos WHERE page_id = ? AND role = 'gallery' AND deleted_at IS NULL`, trauer.ID).Scan(&n)
+	s.db.QueryRow(`SELECT COUNT(*) FROM photos WHERE page_id = $1 AND role = 'gallery' AND deleted_at IS NULL`, trauer.ID).Scan(&n)
 	if n != 5 {
 		t.Fatalf("%d photos", n)
 	}
@@ -111,12 +111,12 @@ func TestImportRefusesNonEmptyDatabase(t *testing.T) {
 }
 
 func TestImportCommandTwiceFails(t *testing.T) {
-	dir := t.TempDir()
+	environ := cliEnv(t)
 	var out bytes.Buffer
-	if err := run([]string{"import"}, cliEnv(dir), &out); err != nil {
+	if err := run([]string{"import"}, environ, &out); err != nil {
 		t.Fatal(err)
 	}
-	if err := run([]string{"import"}, cliEnv(dir), &out); err == nil {
+	if err := run([]string{"import"}, environ, &out); err == nil {
 		t.Fatal("second import must fail")
 	}
 }

@@ -113,7 +113,7 @@ func (s *Store) usersAtAddress(ctx context.Context, hash string) (int, error) {
 		return 0, nil
 	}
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT user_id) FROM sessions WHERE address_hash = ? AND expires_at > ?`, hash, s.now().Unix()).Scan(&n)
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT user_id) FROM sessions WHERE address_hash = $1 AND expires_at > $2`, hash, s.now().Unix()).Scan(&n)
 	return n, err
 }
 

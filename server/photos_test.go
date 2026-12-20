@@ -7,8 +7,6 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -230,48 +228,31 @@ func TestAddPhotoStoresSourceAndVersions(t *testing.T) {
 	s := newTestStore(t)
 	page := mk(t, s, 1, "werk", "P")
 	p := uploadTestPhoto(t, s, page.ID, "gallery")
-	rows, err := s.db.Query(`SELECT path, width, state FROM files WHERE photo_id = ?`, p.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rows.Close()
-	widths := map[int]bool{}
-	for rows.Next() {
-		var path, state string
-		var w int
-		rows.Scan(&path, &w, &state)
-		if state != "ready" {
-			t.Fatalf("%s is %s", path, state)
-		}
-		if _, err := os.Stat(filepath.Join(s.files.root, path)); err != nil {
-			t.Fatalf("file missing: %v", err)
-		}
-		widths[w] = true
-	}
+	widths := fileWidths(t, s, p.ID)
 	for _, w := range []int{0, 400, 800, 1000} {
 		if !widths[w] {
 			t.Fatalf("width %d missing: %v", w, widths)
 		}
 	}
-	path, err := s.photoFile(bg, p.ID, 700)
-	if err != nil || !strings.Contains(path, "photos/") {
-		t.Fatalf("photoFile: %q %v", path, err)
+	if data, err := s.photoData(bg, p.ID, 700); err != nil || len(data) == 0 {
+		t.Fatalf("photoData: %v", err)
 	}
 }
 
-func TestPhotoFilePicksSmallestSufficientWidth(t *testing.T) {
+func TestPhotoDataPicksSmallestSufficientWidth(t *testing.T) {
 	s := newTestStore(t)
 	page := mk(t, s, 1, "werk", "P")
 	p := uploadTestPhoto(t, s, page.ID, "gallery")
-	var want string
-	s.db.QueryRow(`SELECT path FROM files WHERE photo_id = ? AND width = 800`, p.ID).Scan(&want)
-	if got, _ := s.photoFile(bg, p.ID, 500); got != want {
-		t.Fatalf("got %q want %q", got, want)
+	dataOf := func(width int) []byte {
+		var d []byte
+		s.db.QueryRow(`SELECT data FROM files WHERE photo_id = $1 AND width = $2`, p.ID, width).Scan(&d)
+		return d
 	}
-	var biggest string
-	s.db.QueryRow(`SELECT path FROM files WHERE photo_id = ? AND width = 1000`, p.ID).Scan(&biggest)
-	if got, _ := s.photoFile(bg, p.ID, 5000); got != biggest {
-		t.Fatalf("got %q want %q", got, biggest)
+	if got, _ := s.photoData(bg, p.ID, 500); !bytes.Equal(got, dataOf(800)) {
+		t.Fatal("want the 800 px version for 500 px")
+	}
+	if got, _ := s.photoData(bg, p.ID, 5000); !bytes.Equal(got, dataOf(1000)) {
+		t.Fatal("want the largest version for 5000 px")
 	}
 }
 
@@ -279,40 +260,29 @@ func TestUpdatePhotoReplacesDerivedFiles(t *testing.T) {
 	s := newTestStore(t)
 	page := mk(t, s, 1, "werk", "P")
 	p := uploadTestPhoto(t, s, page.ID, "gallery")
-	var old []string
-	rows, _ := s.db.Query(`SELECT path FROM files WHERE photo_id = ? AND width > 0`, p.ID)
+	var oldIDs []int64
+	rows, _ := s.db.Query(`SELECT id FROM files WHERE photo_id = $1 AND width > 0`, p.ID)
 	for rows.Next() {
-		var path string
-		rows.Scan(&path)
-		old = append(old, path)
+		var id int64
+		rows.Scan(&id)
+		oldIDs = append(oldIDs, id)
 	}
 	rows.Close()
 	if err := s.updatePhoto(bg, p.ID, 90, &Crop{X: 0, Y: 0, W: 0.5, H: 1}); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range old {
-		if _, err := os.Stat(filepath.Join(s.files.root, path)); !os.IsNotExist(err) {
-			t.Fatalf("old derived file %s still exists", path)
-		}
-		if _, ok := fileState(t, s, path); ok {
-			t.Fatalf("old derived row %s still exists", path)
+	for _, id := range oldIDs {
+		var n int
+		s.db.QueryRow(`SELECT COUNT(*) FROM files WHERE id = $1`, id).Scan(&n)
+		if n != 0 {
+			t.Fatalf("old derived row %d still exists", id)
 		}
 	}
-	// no row without a file, no file without a ready row
-	frows, _ := s.db.Query(`SELECT path, state FROM files`)
-	defer frows.Close()
-	for frows.Next() {
-		var path, state string
-		frows.Scan(&path, &state)
-		if state != "ready" {
-			t.Fatalf("%s is %s", path, state)
-		}
-		if _, err := os.Stat(filepath.Join(s.files.root, path)); err != nil {
-			t.Fatalf("ready row without file: %v", err)
-		}
+	if w := fileWidths(t, s, p.ID); !w[0] || len(w) < 2 {
+		t.Fatalf("source and new versions must exist: %v", w)
 	}
 	var rot int
-	s.db.QueryRow(`SELECT rotation FROM photos WHERE id = ?`, p.ID).Scan(&rot)
+	s.db.QueryRow(`SELECT rotation FROM photos WHERE id = $1`, p.ID).Scan(&rot)
 	if rot != 90 {
 		t.Fatalf("rotation %d", rot)
 	}

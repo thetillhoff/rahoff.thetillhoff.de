@@ -42,13 +42,13 @@ func (u *waUser) WebAuthnCredentials() []webauthn.Credential { return u.creds }
 
 func (s *Store) loadWAUser(ctx context.Context, id int64) (*waUser, error) {
 	u := &waUser{}
-	if err := s.db.QueryRowContext(ctx, `SELECT id, name FROM users WHERE id = ? AND disabled = 0`, id).Scan(&u.ID, &u.Name); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT id, name FROM users WHERE id = $1 AND NOT disabled`, id).Scan(&u.ID, &u.Name); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
 		return nil, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT cred_json FROM credentials WHERE user_id = ? ORDER BY id`, id)
+	rows, err := s.db.QueryContext(ctx, `SELECT cred_json FROM credentials WHERE user_id = $1 ORDER BY id`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -72,16 +72,14 @@ func (s *Store) addCredential(ctx context.Context, db execer, userID int64, c *w
 	if err != nil {
 		return 0, err
 	}
-	res, err := db.ExecContext(ctx, `INSERT INTO credentials(user_id, cred_json, name, created_at) VALUES (?, ?, ?, ?)`, userID, string(raw), name, s.now().Unix())
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
+	var id int64
+	err = db.QueryRowContext(ctx, `INSERT INTO credentials(user_id, cred_json, name, created_at) VALUES ($1, $2, $3, $4) RETURNING id`, userID, string(raw), name, s.now().Unix()).Scan(&id)
+	return id, err
 }
 
 // updateCredential stores the new sign count after a login.
 func (s *Store) updateCredential(ctx context.Context, userID int64, c *webauthn.Credential) (int64, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, cred_json FROM credentials WHERE user_id = ?`, userID)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, cred_json FROM credentials WHERE user_id = $1`, userID)
 	if err != nil {
 		return 0, err
 	}
@@ -100,7 +98,7 @@ func (s *Store) updateCredential(ctx context.Context, userID int64, c *webauthn.
 		var old webauthn.Credential
 		if json.Unmarshal([]byte(r.raw), &old) == nil && string(old.ID) == string(c.ID) {
 			raw, _ := json.Marshal(c)
-			_, err := s.db.ExecContext(ctx, `UPDATE credentials SET cred_json = ?, last_used_at = ? WHERE id = ?`, string(raw), s.now().Unix(), r.id)
+			_, err := s.db.ExecContext(ctx, `UPDATE credentials SET cred_json = $1, last_used_at = $2 WHERE id = $3`, string(raw), s.now().Unix(), r.id)
 			return r.id, err
 		}
 	}
@@ -296,7 +294,7 @@ func (a *App) registerFinish(w http.ResponseWriter, r *http.Request) {
 func (a *App) startSession(w http.ResponseWriter, r *http.Request, userID, keyID int64) {
 	tok, sess, err := a.store.newSession(r.Context(), userID, deviceLabel(r.UserAgent()))
 	if err == nil {
-		_, err = a.store.db.ExecContext(r.Context(), `UPDATE sessions SET address_hash = ?, credential_id = ? WHERE id = ?`, a.addressHash(r), keyID, sess.ID)
+		_, err = a.store.db.ExecContext(r.Context(), `UPDATE sessions SET address_hash = $1, credential_id = $2 WHERE id = $3`, a.addressHash(r), keyID, sess.ID)
 	}
 	if err != nil {
 		jsonError(w, 500, "internal", "Es ist ein Fehler aufgetreten.")

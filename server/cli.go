@@ -5,19 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 )
 
 func openStore(cfg Config) (*Store, error) {
-	if err := os.MkdirAll(cfg.DataDir, 0o755); err != nil {
-		return nil, err
-	}
-	db, err := openDB(filepath.Join(cfg.DataDir, "rahoff.db"))
+	db, err := openDB(cfg.DatabaseURL)
 	if err != nil {
 		return nil, err
 	}
-	return newStore(db, &FileStore{root: filepath.Join(cfg.DataDir, "files")}), nil
+	return newStore(db), nil
 }
 
 // run executes a command. No command means serve.
@@ -44,6 +39,20 @@ func run(args []string, getenv func(string) string, stdout io.Writer) error {
 		}
 		fmt.Fprintln(stdout, "imported the content of the old website")
 		return nil
+	case "import-sqlite":
+		if len(args) != 3 {
+			return errors.New("usage: rahoff import-sqlite <rahoff.db> <files-dir>")
+		}
+		store, err := openStore(cfg)
+		if err != nil {
+			return err
+		}
+		defer store.db.Close()
+		if err := store.importSQLite(context.Background(), args[1], args[2]); err != nil {
+			return err
+		}
+		fmt.Fprintln(stdout, "imported the SQLite data")
+		return nil
 	case "invite", "remove-user":
 		if len(args) != 2 {
 			return fmt.Errorf("usage: rahoff %s <name>", cmd)
@@ -67,5 +76,5 @@ func run(args []string, getenv func(string) string, stdout io.Writer) error {
 		fmt.Fprintln(stdout, (&App{cfg: cfg}).inviteURL(tok))
 		return nil
 	}
-	return errors.New("unknown command " + cmd + " (serve, invite <name>, remove-user <name>)")
+	return errors.New("unknown command " + cmd + " (serve, invite <name>, remove-user <name>, import-sqlite <db> <files-dir>)")
 }

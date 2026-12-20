@@ -149,14 +149,13 @@ func (s *Store) addBlockTx(ctx context.Context, tx execer, pageID int64, typ str
 		return Block{}, err
 	}
 	var pos int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM blocks WHERE page_id = ? AND deleted_at IS NULL`, pageID).Scan(&pos); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM blocks WHERE page_id = $1 AND deleted_at IS NULL`, pageID).Scan(&pos); err != nil {
 		return Block{}, err
 	}
-	res, err := tx.ExecContext(ctx, `INSERT INTO blocks(page_id, type, position, data) VALUES (?, ?, ?, ?)`, pageID, typ, pos, string(norm))
-	if err != nil {
+	var id int64
+	if err := tx.QueryRowContext(ctx, `INSERT INTO blocks(page_id, type, position, data) VALUES ($1, $2, $3, $4) RETURNING id`, pageID, typ, pos, string(norm)).Scan(&id); err != nil {
 		return Block{}, err
 	}
-	id, _ := res.LastInsertId()
 	if err := s.touch(ctx, tx, pageID); err != nil {
 		return Block{}, err
 	}
@@ -170,7 +169,7 @@ func (s *Store) addBlock(ctx context.Context, pageID int64, typ string, data any
 func (s *Store) updateBlock(ctx context.Context, id int64, data any) error {
 	var pageID int64
 	var typ string
-	err := s.db.QueryRowContext(ctx, `SELECT page_id, type FROM blocks WHERE id = ? AND deleted_at IS NULL`, id).Scan(&pageID, &typ)
+	err := s.db.QueryRowContext(ctx, `SELECT page_id, type FROM blocks WHERE id = $1 AND deleted_at IS NULL`, id).Scan(&pageID, &typ)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -181,7 +180,7 @@ func (s *Store) updateBlock(ctx context.Context, id int64, data any) error {
 	if err != nil {
 		return err
 	}
-	if _, err := s.db.ExecContext(ctx, `UPDATE blocks SET data = ? WHERE id = ?`, string(norm), id); err != nil {
+	if _, err := s.db.ExecContext(ctx, `UPDATE blocks SET data = $1 WHERE id = $2`, string(norm), id); err != nil {
 		return err
 	}
 	return s.touch(ctx, s.db, pageID)
@@ -189,7 +188,7 @@ func (s *Store) updateBlock(ctx context.Context, id int64, data any) error {
 
 func (s *Store) blocks(ctx context.Context, pageID int64) ([]Block, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, page_id, type, position, data FROM blocks WHERE page_id = ? AND deleted_at IS NULL ORDER BY position`, pageID)
+		`SELECT id, page_id, type, position, data FROM blocks WHERE page_id = $1 AND deleted_at IS NULL ORDER BY position`, pageID)
 	if err != nil {
 		return nil, err
 	}
@@ -232,7 +231,7 @@ func (s *Store) reorderBlocks(ctx context.Context, pageID int64, ids []int64) er
 	}
 	defer tx.Rollback()
 	for i, id := range ids {
-		if _, err := tx.ExecContext(ctx, `UPDATE blocks SET position = ? WHERE id = ?`, i, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE blocks SET position = $1 WHERE id = $2`, i, id); err != nil {
 			return err
 		}
 	}

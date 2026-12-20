@@ -3,8 +3,6 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 )
@@ -94,7 +92,7 @@ func TestRestorePageWhenParentTrashedOrGone(t *testing.T) {
 	c := mk(t, s, 1, "category", "C")
 	d := mk(t, s, c.ID, "werk", "D")
 	s.trashPage(bg, d.ID)
-	if _, err := s.db.Exec(`DELETE FROM pages WHERE id = ?`, c.ID); err != nil {
+	if _, err := s.db.Exec(`DELETE FROM pages WHERE id = $1`, c.ID); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.restore(bg, "page", d.ID); err != nil {
@@ -237,9 +235,7 @@ func fileCount(t *testing.T, s *Store) int {
 func TestSweepRemovesAfter30Days(t *testing.T) {
 	s := newTestStore(t)
 	p := mk(t, s, 1, "werk", "P")
-	ph := uploadTestPhoto(t, s, p.ID, "gallery")
-	var path string
-	s.db.QueryRow(`SELECT path FROM files WHERE photo_id = ? AND width = 0`, ph.ID).Scan(&path)
+	uploadTestPhoto(t, s, p.ID, "gallery")
 	s.trashPage(bg, p.ID)
 
 	advance(s, 29*day)
@@ -247,20 +243,17 @@ func TestSweepRemovesAfter30Days(t *testing.T) {
 	if err != nil || rep.TrashPurged != 0 {
 		t.Fatalf("day 29: %+v %v", rep, err)
 	}
-	if _, err := os.Stat(filepath.Join(s.files.root, path)); err != nil {
-		t.Fatalf("file must still exist on day 29: %v", err)
+	if n := fileCount(t, s); n < 2 {
+		t.Fatalf("files must still exist on day 29: %d", n)
 	}
 
 	s.now = func() time.Time { return time.Unix(1_800_000_000, 0).Add(31 * day) }
 	rep, err = s.sweep(bg)
-	if err != nil || rep.TrashPurged < 1 || rep.FilesRemoved < 2 {
+	if err != nil || rep.TrashPurged < 1 {
 		t.Fatalf("day 31: %+v %v", rep, err)
 	}
 	if _, err := s.page(bg, p.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("page row must be gone: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(s.files.root, path)); !os.IsNotExist(err) {
-		t.Fatalf("file must be gone: %v", err)
 	}
 	if n := fileCount(t, s); n != 0 {
 		t.Fatalf("%d file rows left", n)
@@ -284,27 +277,9 @@ func TestSweepPurgesSingleTrashedPhoto(t *testing.T) {
 		t.Fatalf("kept photo: %v", err)
 	}
 	var n int
-	s.db.QueryRow(`SELECT COUNT(*) FROM files WHERE photo_id = ?`, keep.ID).Scan(&n)
+	s.db.QueryRow(`SELECT COUNT(*) FROM files WHERE photo_id = $1`, keep.ID).Scan(&n)
 	if n == 0 {
 		t.Fatal("kept photo lost its files")
-	}
-}
-
-func TestSweepSurvivesMissingFile(t *testing.T) {
-	s := newTestStore(t)
-	p := mk(t, s, 1, "werk", "P")
-	ph := uploadTestPhoto(t, s, p.ID, "gallery")
-	var path string
-	s.db.QueryRow(`SELECT path FROM files WHERE photo_id = ? AND width = 0`, ph.ID).Scan(&path)
-	os.Remove(filepath.Join(s.files.root, path))
-	s.trashPage(bg, p.ID)
-	advance(s, 31*day)
-	rep, err := s.sweep(bg)
-	if err != nil {
-		t.Fatalf("sweep must skip a missing file: %v", err)
-	}
-	if rep.FilesMissing != 1 {
-		t.Fatalf("%+v", rep)
 	}
 }
 
@@ -313,7 +288,7 @@ func TestSweepTrimsViewsAfter90Days(t *testing.T) {
 	now := s.now().Unix()
 	old := now - 91*86400
 	for _, ts := range []int64{old, now} {
-		if _, err := s.db.Exec(`INSERT INTO views(ts, path, client_kind, referrer, visitor_hash) VALUES (?, '/', 'person', 'example.org', 'h')`, ts); err != nil {
+		if _, err := s.db.Exec(`INSERT INTO views(ts, path, client_kind, referrer, visitor_hash) VALUES ($1, '/', 'person', 'example.org', 'h')`, ts); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -322,8 +297,8 @@ func TestSweepTrimsViewsAfter90Days(t *testing.T) {
 		t.Fatalf("%+v %v", rep, err)
 	}
 	var oldHash, newHash *string
-	s.db.QueryRow(`SELECT visitor_hash FROM views WHERE ts = ?`, old).Scan(&oldHash)
-	s.db.QueryRow(`SELECT visitor_hash FROM views WHERE ts = ?`, now).Scan(&newHash)
+	s.db.QueryRow(`SELECT visitor_hash FROM views WHERE ts = $1`, old).Scan(&oldHash)
+	s.db.QueryRow(`SELECT visitor_hash FROM views WHERE ts = $1`, now).Scan(&newHash)
 	if oldHash != nil || newHash == nil {
 		t.Fatalf("old=%v new=%v", oldHash, newHash)
 	}
@@ -333,10 +308,10 @@ func TestSweepRemovesExpiredSessionsAndInvites(t *testing.T) {
 	s := newTestStore(t)
 	now := s.now().Unix()
 	s.db.Exec(`INSERT INTO users(id, name, created_at) VALUES (1, 'u', 0)`)
-	s.db.Exec(`INSERT INTO sessions(user_id, token_hash, created_at, expires_at) VALUES (1, 'a', 0, ?)`, now-10)
-	s.db.Exec(`INSERT INTO sessions(user_id, token_hash, created_at, expires_at) VALUES (1, 'b', 0, ?)`, now+1000)
-	s.db.Exec(`INSERT INTO invites(user_id, token_hash, expires_at) VALUES (1, 'i1', ?)`, now-10)
-	s.db.Exec(`INSERT INTO invites(user_id, token_hash, expires_at) VALUES (1, 'i2', ?)`, now+1000)
+	s.db.Exec(`INSERT INTO sessions(user_id, token_hash, created_at, expires_at) VALUES (1, 'a', 0, $1)`, now-10)
+	s.db.Exec(`INSERT INTO sessions(user_id, token_hash, created_at, expires_at) VALUES (1, 'b', 0, $1)`, now+1000)
+	s.db.Exec(`INSERT INTO invites(user_id, token_hash, expires_at) VALUES (1, 'i1', $1)`, now-10)
+	s.db.Exec(`INSERT INTO invites(user_id, token_hash, expires_at) VALUES (1, 'i2', $1)`, now+1000)
 	rep, err := s.sweep(bg)
 	if err != nil || rep.SessionsRemoved != 1 {
 		t.Fatalf("%+v %v", rep, err)

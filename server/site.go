@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"embed"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 //go:embed web/templates
@@ -217,28 +219,12 @@ func (a *App) media(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	var rel string
+	var data []byte
 	if source {
-		err = a.store.db.QueryRowContext(ctx, `SELECT path FROM files WHERE photo_id = ? AND width = 0 AND state = 'ready'`, id).Scan(&rel)
+		data, err = a.store.sourceData(ctx, id)
 	} else {
-		rel, err = a.store.photoFile(ctx, id, width)
+		data, err = a.store.photoData(ctx, id, width)
 	}
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	abs, err := a.store.files.abs(rel)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	f, err := os.Open(abs)
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	defer f.Close()
-	st, err := f.Stat()
 	if err != nil {
 		http.NotFound(w, r)
 		return
@@ -250,7 +236,7 @@ func (a *App) media(w http.ResponseWriter, r *http.Request) {
 		// One day, not a year: a CDN or browser keeps a photo of a page that was hidden or trashed for this long.
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 	}
-	http.ServeContent(w, r, "", st.ModTime(), f)
+	http.ServeContent(w, r, "", time.Unix(ph.UpdatedAt, 0), bytes.NewReader(data))
 }
 
 func robots(w http.ResponseWriter, _ *http.Request) {

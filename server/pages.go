@@ -91,7 +91,7 @@ func (s *Store) requireFreeLayout(ctx context.Context, pageID int64) error {
 }
 
 func (s *Store) pageByPath(ctx context.Context, path string) (Page, error) {
-	return scanPage(s.db.QueryRowContext(ctx, `SELECT `+pageColumns+` FROM pages WHERE path = ? AND deleted_at IS NULL`, path))
+	return scanPage(s.db.QueryRowContext(ctx, `SELECT `+pageColumns+` FROM pages WHERE path = $1 AND deleted_at IS NULL`, path))
 }
 
 // childPath is the address of a page with the given title below parent. It refuses a name that a fixed route owns.
@@ -109,7 +109,7 @@ func childPath(parent Page, title string) (slug, path string, err error) {
 // pathFree fails with ErrPageNameTaken when another live page has the path.
 func pathFree(ctx context.Context, tx *sql.Tx, path string, except int64) error {
 	var n int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pages WHERE path = ? AND deleted_at IS NULL AND id <> ?`, path, except).Scan(&n); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pages WHERE path = $1 AND deleted_at IS NULL AND id <> $2`, path, except).Scan(&n); err != nil {
 		return err
 	}
 	if n > 0 {
@@ -120,10 +120,10 @@ func pathFree(ctx context.Context, tx *sql.Tx, path string, except int64) error 
 
 // repath sets the path of the page and of every page below it, trashed ones included, from the slugs.
 func repath(ctx context.Context, tx *sql.Tx, id int64, path string) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE pages SET path = ? WHERE id = ?`, path, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE pages SET path = $1 WHERE id = $2`, path, id); err != nil {
 		return err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id, slug FROM pages WHERE parent_id = ?`, id)
+	rows, err := tx.QueryContext(ctx, `SELECT id, slug FROM pages WHERE parent_id = $1`, id)
 	if err != nil {
 		return err
 	}
@@ -153,7 +153,7 @@ func repath(ctx context.Context, tx *sql.Tx, id int64, path string) error {
 }
 
 func (s *Store) page(ctx context.Context, id int64) (Page, error) {
-	return scanPage(s.db.QueryRowContext(ctx, `SELECT `+pageColumns+` FROM pages WHERE id = ?`, id))
+	return scanPage(s.db.QueryRowContext(ctx, `SELECT `+pageColumns+` FROM pages WHERE id = $1`, id))
 }
 
 // createPage adds a hidden page at the end of the parent's children.
@@ -181,7 +181,7 @@ func (s *Store) createPage(ctx context.Context, parentID int64, layout, title st
 	}
 	var next int
 	if err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM pages WHERE parent_id = ? AND deleted_at IS NULL`, parentID).Scan(&next); err != nil {
+		`SELECT COUNT(*) FROM pages WHERE parent_id = $1 AND deleted_at IS NULL`, parentID).Scan(&next); err != nil {
 		return Page{}, err
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -192,13 +192,13 @@ func (s *Store) createPage(ctx context.Context, parentID int64, layout, title st
 	if err := pathFree(ctx, tx, path, 0); err != nil {
 		return Page{}, err
 	}
-	res, err := tx.ExecContext(ctx,
-		`INSERT INTO pages(parent_id, layout, title, slug, path, position, visible, updated_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
-		parentID, layout, title, slug, path, next, s.now().Unix())
+	var id int64
+	err = tx.QueryRowContext(ctx,
+		`INSERT INTO pages(parent_id, layout, title, slug, path, position, visible, updated_at) VALUES ($1, $2, $3, $4, $5, $6, FALSE, $7) RETURNING id`,
+		parentID, layout, title, slug, path, next, s.now().Unix()).Scan(&id)
 	if err != nil {
 		return Page{}, err
 	}
-	id, _ := res.LastInsertId()
 	for _, b := range defaultBlocks(layout) {
 		if _, err := s.addBlockTx(ctx, tx, id, b.Type, b.Data); err != nil {
 			return Page{}, err
@@ -211,9 +211,9 @@ func (s *Store) createPage(ctx context.Context, parentID int64, layout, title st
 }
 
 func (s *Store) children(ctx context.Context, id int64, includeHidden bool) ([]Page, error) {
-	q := `SELECT ` + pageColumns + ` FROM pages WHERE parent_id = ? AND deleted_at IS NULL`
+	q := `SELECT ` + pageColumns + ` FROM pages WHERE parent_id = $1 AND deleted_at IS NULL`
 	if !includeHidden {
-		q += ` AND visible = 1`
+		q += ` AND visible`
 	}
 	rows, err := s.db.QueryContext(ctx, q+` ORDER BY position`, id)
 	if err != nil {
@@ -234,7 +234,7 @@ func (s *Store) children(ctx context.Context, id int64, includeHidden bool) ([]P
 func (s *Store) touch(ctx context.Context, exec interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }, id int64) error {
-	_, err := exec.ExecContext(ctx, `UPDATE pages SET updated_at = ? WHERE id = ?`, s.now().Unix(), id)
+	_, err := exec.ExecContext(ctx, `UPDATE pages SET updated_at = $1 WHERE id = $2`, s.now().Unix(), id)
 	return err
 }
 
@@ -242,7 +242,7 @@ func (s *Store) setVisible(ctx context.Context, id int64, v bool) error {
 	if id == 1 {
 		return ErrRoot
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE pages SET visible = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`, v, s.now().Unix(), id)
+	res, err := s.db.ExecContext(ctx, `UPDATE pages SET visible = $1, updated_at = $2 WHERE id = $3 AND deleted_at IS NULL`, v, s.now().Unix(), id)
 	if err != nil {
 		return err
 	}
@@ -263,7 +263,7 @@ func (s *Store) setIcon(ctx context.Context, id int64, icon string) error {
 			return ErrBadSymbol
 		}
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE pages SET icon = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`, icon, s.now().Unix(), id)
+	res, err := s.db.ExecContext(ctx, `UPDATE pages SET icon = $1, updated_at = $2 WHERE id = $3 AND deleted_at IS NULL`, icon, s.now().Unix(), id)
 	if err != nil {
 		return err
 	}
@@ -286,7 +286,7 @@ func (s *Store) setTitle(ctx context.Context, id int64, title string) error {
 		return ErrNotFound
 	}
 	if id == 1 {
-		_, err = s.db.ExecContext(ctx, `UPDATE pages SET title = ?, updated_at = ? WHERE id = 1`, title, s.now().Unix())
+		_, err = s.db.ExecContext(ctx, `UPDATE pages SET title = $1, updated_at = $2 WHERE id = 1`, title, s.now().Unix())
 		return err
 	}
 	parent, err := s.page(ctx, *cur.ParentID)
@@ -305,7 +305,7 @@ func (s *Store) setTitle(ctx context.Context, id int64, title string) error {
 	if err := pathFree(ctx, tx, path, id); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE pages SET title = ?, slug = ?, updated_at = ? WHERE id = ?`, title, slug, s.now().Unix(), id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE pages SET title = $1, slug = $2, updated_at = $3 WHERE id = $4`, title, slug, s.now().Unix(), id); err != nil {
 		return err
 	}
 	if err := repath(ctx, tx, id, path); err != nil {
@@ -354,7 +354,7 @@ func (s *Store) isPublic(ctx context.Context, id int64) (bool, error) {
 func (s *Store) subtree(ctx context.Context, id int64) ([]Page, error) {
 	rows, err := s.db.QueryContext(ctx, `
 WITH RECURSIVE sub(id) AS (
-  SELECT id FROM pages WHERE id = ? AND deleted_at IS NULL
+  SELECT id FROM pages WHERE id = $1 AND deleted_at IS NULL
   UNION ALL
   SELECT p.id FROM pages p JOIN sub ON p.parent_id = sub.id WHERE p.deleted_at IS NULL
 )
@@ -452,7 +452,7 @@ func (s *Store) movePage(ctx context.Context, id, newParentID int64, position in
 		position = len(siblings)
 	}
 	siblings = append(siblings[:position], append([]int64{id}, siblings[position:]...)...)
-	if _, err := tx.ExecContext(ctx, `UPDATE pages SET parent_id = ? WHERE id = ?`, newParentID, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE pages SET parent_id = $1 WHERE id = $2`, newParentID, id); err != nil {
 		return err
 	}
 	if err := repath(ctx, tx, id, path); err != nil {
@@ -479,7 +479,7 @@ func (s *Store) movePage(ctx context.Context, id, newParentID int64, position in
 // childIDs lists the live children of parent in order, without `except`.
 func childIDs(ctx context.Context, tx *sql.Tx, parent, except int64) ([]int64, error) {
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id FROM pages WHERE parent_id = ? AND deleted_at IS NULL AND id <> ? ORDER BY position`, parent, except)
+		`SELECT id FROM pages WHERE parent_id = $1 AND deleted_at IS NULL AND id <> $2 ORDER BY position`, parent, except)
 	if err != nil {
 		return nil, err
 	}
@@ -497,7 +497,7 @@ func childIDs(ctx context.Context, tx *sql.Tx, parent, except int64) ([]int64, e
 
 func writePositions(ctx context.Context, tx *sql.Tx, ids []int64) error {
 	for i, id := range ids {
-		if _, err := tx.ExecContext(ctx, `UPDATE pages SET position = ? WHERE id = ?`, i, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE pages SET position = $1 WHERE id = $2`, i, id); err != nil {
 			return err
 		}
 	}

@@ -40,7 +40,7 @@ func (s *Store) lockInfoQ(ctx context.Context, q queryRower, pageID, mySession i
 	info := LockInfo{PageID: pageID}
 	err := q.QueryRowContext(ctx, `
 SELECT l.session_id, u.name, l.created_at, s.created_at, s.expires_at
-FROM locks l JOIN sessions s ON s.id = l.session_id JOIN users u ON u.id = s.user_id WHERE l.page_id = ?`, pageID).
+FROM locks l JOIN sessions s ON s.id = l.session_id JOIN users u ON u.id = s.user_id WHERE l.page_id = $1`, pageID).
 		Scan(&holder, &info.HolderName, &created, &started, &ends)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -83,7 +83,7 @@ func (s *Store) acquireLock(ctx context.Context, pageID, sessionID int64) (LockI
 		if cur.HolderActive {
 			return LockInfo{}, &LockedError{Info: *cur}
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM locks WHERE page_id = ?`, pageID); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM locks WHERE page_id = $1`, pageID); err != nil {
 			return LockInfo{}, err
 		}
 	}
@@ -91,7 +91,7 @@ func (s *Store) acquireLock(ctx context.Context, pageID, sessionID int64) (LockI
 }
 
 func (s *Store) insertLock(ctx context.Context, tx *sql.Tx, pageID, sessionID int64) (LockInfo, error) {
-	if _, err := tx.ExecContext(ctx, `INSERT INTO locks(page_id, session_id, created_at) VALUES (?, ?, ?)`, pageID, sessionID, s.now().Unix()); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO locks(page_id, session_id, created_at) VALUES ($1, $2, $3)`, pageID, sessionID, s.now().Unix()); err != nil {
 		return LockInfo{}, err
 	}
 	info, err := s.lockInfoQ(ctx, tx, pageID, sessionID)
@@ -115,19 +115,19 @@ func (s *Store) forceUnlock(ctx context.Context, pageID, sessionID int64) (LockI
 		return LockInfo{}, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM locks WHERE page_id = ?`, pageID); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM locks WHERE page_id = $1`, pageID); err != nil {
 		return LockInfo{}, err
 	}
 	return s.insertLock(ctx, tx, pageID, sessionID)
 }
 
 func (s *Store) releaseLock(ctx context.Context, pageID, sessionID int64) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM locks WHERE page_id = ? AND session_id = ?`, pageID, sessionID)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM locks WHERE page_id = $1 AND session_id = $2`, pageID, sessionID)
 	return err
 }
 
 func (s *Store) releaseAllLocks(ctx context.Context, sessionID int64) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM locks WHERE session_id = ?`, sessionID)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM locks WHERE session_id = $1`, sessionID)
 	return err
 }
 

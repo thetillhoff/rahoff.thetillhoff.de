@@ -159,7 +159,7 @@ func TestStatsReportCounts(t *testing.T) {
 	p := mk(t, s, 1, "werk", "Ring")
 	now := s.now()
 	add := func(kind, name, country, ref, hash string, ago time.Duration) {
-		_, err := s.db.Exec(`INSERT INTO views(ts, page_id, path, client_kind, client_name, country, referrer, visitor_hash) VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''))`,
+		_, err := s.db.Exec(`INSERT INTO views(ts, page_id, path, client_kind, client_name, country, referrer, visitor_hash) VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''))`,
 			now.Add(-ago).Unix(), p.ID, pageURL(p), kind, name, country, ref, hash)
 		if err != nil {
 			t.Fatal(err)

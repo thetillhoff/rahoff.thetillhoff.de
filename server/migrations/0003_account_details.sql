@@ -1,4 +1,0 @@
-ALTER TABLE credentials ADD COLUMN name TEXT NOT NULL DEFAULT '';
-ALTER TABLE credentials ADD COLUMN last_used_at INTEGER;
-ALTER TABLE sessions ADD COLUMN label TEXT NOT NULL DEFAULT '';
-ALTER TABLE sessions ADD COLUMN last_used_at INTEGER;

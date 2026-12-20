@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"embed"
 	"errors"
@@ -10,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 //go:embed migrations/*.sql
@@ -25,37 +26,43 @@ var (
 func invalid(msg string) error { return fmt.Errorf("%w: %s", ErrInvalid, msg) }
 
 type Store struct {
-	db    *sql.DB
-	files *FileStore
-	now   func() time.Time
+	db  *sql.DB
+	now func() time.Time
 }
 
-func newStore(db *sql.DB, files *FileStore) *Store {
-	return &Store{db: db, files: files, now: time.Now}
+func newStore(db *sql.DB) *Store {
+	return &Store{db: db, now: time.Now}
 }
 
-// openDB uses one connection: the foreign key pragma is per connection, and SQLite allows one writer.
-func openDB(path string) (*sql.DB, error) {
-	dsn := "file:" + path + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
-	db, err := sql.Open("sqlite", dsn)
+// openDB connects to Postgres and applies the migrations that are not yet recorded.
+func openDB(url string) (*sql.DB, error) {
+	db, err := sql.Open("pgx", url)
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1)
-	db.SetMaxIdleConns(1)
-	if err := migrate(db); err != nil {
+	if err := db.Ping(); err != nil {
 		db.Close()
 		return nil, err
 	}
-	if err := normalizeLayouts(db); err != nil {
+	if err := migrate(db); err != nil {
 		db.Close()
 		return nil, err
 	}
 	return db, nil
 }
 
+// migrate runs under an advisory lock, so replicas that start together apply each migration once.
 func migrate(db *sql.DB) error {
-	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)`); err != nil {
+	conn, err := db.Conn(context.Background())
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(context.Background(), `SELECT pg_advisory_lock(7240001)`); err != nil {
+		return err
+	}
+	defer conn.ExecContext(context.Background(), `SELECT pg_advisory_unlock(7240001)`)
+	if _, err := conn.ExecContext(context.Background(), `CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY)`); err != nil {
 		return err
 	}
 	entries, err := fs.ReadDir(migrationFS, "migrations")
@@ -71,7 +78,7 @@ func migrate(db *sql.DB) error {
 	sort.Strings(names)
 	for _, name := range names {
 		var done int
-		if err := db.QueryRow(`SELECT COUNT(*) FROM schema_migrations WHERE name = ?`, name).Scan(&done); err != nil {
+		if err := conn.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM schema_migrations WHERE name = $1`, name).Scan(&done); err != nil {
 			return err
 		}
 		if done > 0 {
@@ -81,7 +88,7 @@ func migrate(db *sql.DB) error {
 		if err != nil {
 			return err
 		}
-		tx, err := db.Begin()
+		tx, err := conn.BeginTx(context.Background(), nil)
 		if err != nil {
 			return err
 		}
@@ -89,7 +96,7 @@ func migrate(db *sql.DB) error {
 			tx.Rollback()
 			return fmt.Errorf("migration %s: %w", name, err)
 		}
-		if _, err := tx.Exec(`INSERT INTO schema_migrations(name) VALUES (?)`, name); err != nil {
+		if _, err := tx.Exec(`INSERT INTO schema_migrations(name) VALUES ($1)`, name); err != nil {
 			tx.Rollback()
 			return err
 		}

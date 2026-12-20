@@ -124,7 +124,7 @@ func mailtoURL(email, subject, body string) template.URL {
 func (s *Store) photoView(ctx context.Context, photoID int64, alt, sizes string) (*PhotoView, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT f.width, f.height, p.updated_at FROM files f JOIN photos p ON p.id = f.photo_id
-WHERE f.photo_id = ? AND f.state = 'ready' AND f.width > 0 AND p.deleted_at IS NULL ORDER BY f.width`, photoID)
+WHERE f.photo_id = $1 AND f.width > 0 AND p.deleted_at IS NULL ORDER BY f.width`, photoID)
 	if err != nil {
 		return nil, err
 	}
@@ -164,7 +164,7 @@ WHERE f.photo_id = ? AND f.state = 'ready' AND f.width > 0 AND p.deleted_at IS N
 
 func (s *Store) galleryViews(ctx context.Context, pageID int64, title, sizes string) ([]PhotoView, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id FROM photos WHERE page_id = ? AND role = 'gallery' AND deleted_at IS NULL ORDER BY position`, pageID)
+		`SELECT id FROM photos WHERE page_id = $1 AND role = 'gallery' AND deleted_at IS NULL ORDER BY position`, pageID)
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +197,7 @@ func (s *Store) coverView(ctx context.Context, p Page, depth int, sizes string) 
 	}
 	var first int64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id FROM photos WHERE page_id = ? AND role = 'gallery' AND deleted_at IS NULL ORDER BY position LIMIT 1`, p.ID).Scan(&first)
+		`SELECT id FROM photos WHERE page_id = $1 AND role = 'gallery' AND deleted_at IS NULL ORDER BY position LIMIT 1`, p.ID).Scan(&first)
 	if err == nil {
 		if pv, err := s.photoView(ctx, first, "", sizes); err != nil || pv != nil {
 			return pv, err

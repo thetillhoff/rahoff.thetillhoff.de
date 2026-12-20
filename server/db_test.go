@@ -3,39 +3,68 @@ package main
 import (
 	"context"
 	"database/sql"
-	"path/filepath"
+	"net/url"
+	"os"
 	"testing"
 	"time"
 )
 
-// newTestStore returns a store on a fresh database and file root, with a fixed clock.
+// testDatabaseURL returns the address of a fresh schema on the test Postgres server. `make test` starts the server.
+func testDatabaseURL(t *testing.T) string {
+	t.Helper()
+	base := os.Getenv("TEST_DATABASE_URL")
+	if base == "" {
+		t.Fatal("TEST_DATABASE_URL is not set: run `make test`")
+	}
+	admin, err := sql.Open("pgx", base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema := "t_" + randHex()
+	if _, err := admin.Exec(`CREATE SCHEMA ` + schema); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		admin.Exec(`DROP SCHEMA ` + schema + ` CASCADE`)
+		admin.Close()
+	})
+	u, err := url.Parse(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	q.Set("search_path", schema)
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+// newTestStore returns a store on a fresh schema, with a fixed clock.
 func newTestStore(t *testing.T) *Store {
 	t.Helper()
-	dir := t.TempDir()
-	db, err := openDB(filepath.Join(dir, "test.db"))
+	db, err := openDB(testDatabaseURL(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	s := newStore(db, &FileStore{root: filepath.Join(dir, "files")})
+	s := newStore(db)
 	s.now = func() time.Time { return time.Unix(1_800_000_000, 0) }
 	return s
 }
 
 func TestOpenDBMigratesTwiceSafely(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "x.db")
-	db, err := openDB(path)
+	url := testDatabaseURL(t)
+	db, err := openDB(url)
 	if err != nil {
 		t.Fatal(err)
 	}
 	db.Close()
-	db, err = openDB(path)
+	db, err = openDB(url)
 	if err != nil {
 		t.Fatalf("second open: %v", err)
 	}
 	defer db.Close()
 	var n int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil || n != 11 {
+	if err := db.QueryRow(`SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("migrations recorded: %d, %v", n, err)
 	}
 }

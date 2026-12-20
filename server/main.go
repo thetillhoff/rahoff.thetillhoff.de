@@ -19,7 +19,7 @@ import (
 
 type Config struct {
 	Addr         string
-	DataDir      string
+	DatabaseURL  string
 	Origin       string
 	ContactEmail string
 	IPHashKey    []byte
@@ -34,7 +34,7 @@ func loadConfig(getenv func(string) string) (Config, error) {
 	}
 	cfg := Config{
 		Addr:         or("ADDR", ":80"),
-		DataDir:      or("DATA_DIR", "/data"),
+		DatabaseURL:  getenv("DATABASE_URL"),
 		Origin:       strings.TrimRight(or("ORIGIN", "https://rahoff.thetillhoff.de"), "/"),
 		ContactEmail: or("CONTACT_EMAIL", "rahoff@email.de"),
 		IPHashKey:    []byte(getenv("IP_HASH_KEY")),
@@ -42,6 +42,9 @@ func loadConfig(getenv func(string) string) (Config, error) {
 	u, err := url.Parse(cfg.Origin)
 	if err != nil || u.Host == "" {
 		return Config{}, fmt.Errorf("invalid ORIGIN %q", cfg.Origin)
+	}
+	if cfg.DatabaseURL == "" {
+		return Config{}, errors.New("DATABASE_URL is required")
 	}
 	if u.Scheme == "https" && len(cfg.IPHashKey) == 0 {
 		return Config{}, errors.New("IP_HASH_KEY is required when ORIGIN is https")

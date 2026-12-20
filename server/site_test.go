@@ -213,7 +213,7 @@ func TestTextBlockSanitizedOnRender(t *testing.T) {
 	p := visible(t, a.store, 1, "werk", "Text")
 	bs, _ := a.store.blocks(bg, p.ID)
 	// A value that bypassed validation, for example from an older version of the program.
-	if _, err := a.store.db.Exec(`UPDATE blocks SET data = ? WHERE id = ?`, `{"html":"<p>ok</p><script>alert(1)</script><img src=x onerror=y>"}`, bs[1].ID); err != nil {
+	if _, err := a.store.db.Exec(`UPDATE blocks SET data = $1 WHERE id = $2`, `{"html":"<p>ok</p><script>alert(1)</script><img src=x onerror=y>"}`, bs[1].ID); err != nil {
 		t.Fatal(err)
 	}
 	body := get(a, pageURL(p)).Body.String()

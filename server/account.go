@@ -60,7 +60,7 @@ type passkeyInfo struct {
 // sessionPasskey is the passkey that the sign-in used, 0 when unknown.
 func (s *Store) sessionPasskey(ctx context.Context, sessionID int64) (int64, error) {
 	var id int64
-	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(credential_id, 0) FROM sessions WHERE id = ?`, sessionID).Scan(&id)
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(credential_id, 0) FROM sessions WHERE id = $1`, sessionID).Scan(&id)
 	return id, err
 }
 
@@ -73,7 +73,7 @@ type sessionRow struct {
 }
 
 func (s *Store) passkeys(ctx context.Context, userID int64) ([]passkeyInfo, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, created_at, last_used_at FROM credentials WHERE user_id = ? ORDER BY id`, userID)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, created_at, last_used_at FROM credentials WHERE user_id = $1 ORDER BY id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +94,7 @@ func (s *Store) passkeys(ctx context.Context, userID int64) ([]passkeyInfo, erro
 
 func (s *Store) sessions(ctx context.Context, userID int64) ([]sessionRow, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, label, created_at, last_used_at FROM sessions
-WHERE user_id = ? AND expires_at > ? ORDER BY id DESC`, userID, s.now().Unix())
+WHERE user_id = $1 AND expires_at > $2 ORDER BY id DESC`, userID, s.now().Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -123,7 +123,7 @@ func (s *Store) removePasskey(ctx context.Context, userID, id int64) error {
 	}
 	defer tx.Rollback()
 	var count, own int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(*) FILTER (WHERE id = ?) FROM credentials WHERE user_id = ?`, id, userID).Scan(&count, &own); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*), COUNT(*) FILTER (WHERE id = $1) FROM credentials WHERE user_id = $2`, id, userID).Scan(&count, &own); err != nil {
 		return err
 	}
 	if own == 0 {
@@ -132,7 +132,7 @@ func (s *Store) removePasskey(ctx context.Context, userID, id int64) error {
 	if count <= 1 {
 		return errLastPasskey
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM credentials WHERE id = ? AND user_id = ?`, id, userID); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM credentials WHERE id = $1 AND user_id = $2`, id, userID); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -241,7 +241,7 @@ func (a *App) renamePasskey(w http.ResponseWriter, r *http.Request, sess Session
 		jsonError(w, 400, "bad_name", "Der Name ist leer oder zu lang.")
 		return
 	}
-	if err := a.store.changeOwn(r.Context(), `UPDATE credentials SET name = ? WHERE id = ? AND user_id = ?`, name, id, sess.UserID); err != nil {
+	if err := a.store.changeOwn(r.Context(), `UPDATE credentials SET name = $1 WHERE id = $2 AND user_id = $3`, name, id, sess.UserID); err != nil {
 		a.fail(w, err)
 		return
 	}
@@ -288,7 +288,7 @@ func (a *App) apiEndSession(w http.ResponseWriter, r *http.Request, sess Session
 	if !a.confirmed(w, r, sess, "session.end", strconv.FormatInt(id, 10), readAccountRequest(w, r).Passkey) {
 		return
 	}
-	if err := a.store.changeOwn(r.Context(), `DELETE FROM sessions WHERE id = ? AND user_id = ?`, id, sess.UserID); err != nil {
+	if err := a.store.changeOwn(r.Context(), `DELETE FROM sessions WHERE id = $1 AND user_id = $2`, id, sess.UserID); err != nil {
 		a.fail(w, err)
 		return
 	}
@@ -300,7 +300,7 @@ func (a *App) apiEndOtherSessions(w http.ResponseWriter, r *http.Request, sess S
 	if !a.confirmed(w, r, sess, "session.end", "others", readAccountRequest(w, r).Passkey) {
 		return
 	}
-	if _, err := a.store.db.ExecContext(r.Context(), `DELETE FROM sessions WHERE user_id = ? AND id <> ?`, sess.UserID, sess.ID); err != nil {
+	if _, err := a.store.db.ExecContext(r.Context(), `DELETE FROM sessions WHERE user_id = $1 AND id <> $2`, sess.UserID, sess.ID); err != nil {
 		a.fail(w, err)
 		return
 	}

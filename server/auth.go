@@ -79,16 +79,14 @@ func (s *Store) invite(ctx context.Context, name string, self int64) (string, er
 	}
 	created := userID == 0
 	if created {
-		res, err := tx.ExecContext(ctx, `INSERT INTO users(name, created_at) VALUES (?, ?)`, name, s.now().Unix())
-		if err != nil {
+		if err := tx.QueryRowContext(ctx, `INSERT INTO users(name, created_at) VALUES ($1, $2) RETURNING id`, name, s.now().Unix()).Scan(&userID); err != nil {
 			return "", err
 		}
-		userID, _ = res.LastInsertId()
 	} else if self != 0 && userID == self {
 		return "", ErrOwnName
 	} else if self != 0 {
 		var taken bool
-		if err := tx.QueryRowContext(ctx, `SELECT disabled OR EXISTS(SELECT 1 FROM credentials WHERE user_id = users.id) FROM users WHERE id = ?`, userID).Scan(&taken); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT disabled OR EXISTS(SELECT 1 FROM credentials WHERE user_id = users.id) FROM users WHERE id = $1`, userID).Scan(&taken); err != nil {
 			return "", err
 		}
 		if taken {
@@ -136,7 +134,7 @@ func findUser(ctx context.Context, tx *sql.Tx, name string) (int64, string, erro
 
 func (s *Store) insertInvite(ctx context.Context, tx *sql.Tx, userID int64) (string, error) {
 	tok := newToken()
-	_, err := tx.ExecContext(ctx, `INSERT INTO invites(user_id, token_hash, expires_at) VALUES (?, ?, ?)`,
+	_, err := tx.ExecContext(ctx, `INSERT INTO invites(user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
 		userID, hashToken(tok), s.now().Add(inviteTTL).Unix())
 	return tok, err
 }
@@ -146,7 +144,7 @@ func (s *Store) peekInvite(ctx context.Context, tok string) (User, error) {
 	var u User
 	err := s.db.QueryRowContext(ctx, `
 SELECT u.id, u.name FROM invites i JOIN users u ON u.id = i.user_id
-WHERE i.token_hash = ? AND i.used_at IS NULL AND i.expires_at > ? AND u.disabled = 0`, hashToken(tok), s.now().Unix()).Scan(&u.ID, &u.Name)
+WHERE i.token_hash = $1 AND i.used_at IS NULL AND i.expires_at > $2 AND NOT u.disabled`, hashToken(tok), s.now().Unix()).Scan(&u.ID, &u.Name)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrInvalidInvite
 	}
@@ -165,7 +163,7 @@ func (s *Store) consumeInvite(ctx context.Context, tok string, steps ...func(*sq
 		return User{}, err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE invites SET used_at = ? WHERE token_hash = ? AND used_at IS NULL`, s.now().Unix(), hashToken(tok))
+	res, err := tx.ExecContext(ctx, `UPDATE invites SET used_at = $1 WHERE token_hash = $2 AND used_at IS NULL`, s.now().Unix(), hashToken(tok))
 	if err != nil {
 		return User{}, err
 	}
@@ -173,7 +171,7 @@ func (s *Store) consumeInvite(ctx context.Context, tok string, steps ...func(*sq
 		return User{}, ErrInvalidInvite
 	}
 	// Another open link of this person would stay a second way into the account.
-	if _, err := tx.ExecContext(ctx, `DELETE FROM invites WHERE user_id = ? AND used_at IS NULL`, u.ID); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM invites WHERE user_id = $1 AND used_at IS NULL`, u.ID); err != nil {
 		return User{}, err
 	}
 	for _, step := range steps {
@@ -187,19 +185,19 @@ func (s *Store) consumeInvite(ctx context.Context, tok string, steps ...func(*sq
 func (s *Store) newSession(ctx context.Context, userID int64, label ...string) (string, Session, error) {
 	tok := newToken()
 	now := s.now()
-	res, err := s.db.ExecContext(ctx, `INSERT INTO sessions(user_id, token_hash, label, created_at, last_used_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		userID, hashToken(tok), strings.Join(label, " "), now.Unix(), now.Unix(), now.Add(sessionTTL).Unix())
+	var id int64
+	err := s.db.QueryRowContext(ctx, `INSERT INTO sessions(user_id, token_hash, label, created_at, last_used_at, expires_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+		userID, hashToken(tok), strings.Join(label, " "), now.Unix(), now.Unix(), now.Add(sessionTTL).Unix()).Scan(&id)
 	if err != nil {
 		return "", Session{}, err
 	}
-	id, _ := res.LastInsertId()
 	sess, err := s.sessionByID(ctx, id)
 	return tok, sess, err
 }
 
 func (s *Store) sessionByID(ctx context.Context, id int64) (Session, error) {
 	return s.scanSession(s.db.QueryRowContext(ctx, `
-SELECT s.id, s.user_id, u.name, s.created_at, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?`, id))
+SELECT s.id, s.user_id, u.name, s.created_at, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = $1`, id))
 }
 
 func (s *Store) scanSession(r *sql.Row) (Session, error) {
@@ -221,7 +219,7 @@ func (s *Store) scanSession(r *sql.Row) (Session, error) {
 func (s *Store) sessionByToken(ctx context.Context, tok string, renew bool) (Session, error) {
 	sess, err := s.scanSession(s.db.QueryRowContext(ctx, `
 SELECT s.id, s.user_id, u.name, s.created_at, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id
-WHERE s.token_hash = ? AND u.disabled = 0`, hashToken(tok)))
+WHERE s.token_hash = $1 AND NOT u.disabled`, hashToken(tok)))
 	if err != nil {
 		return Session{}, err
 	}
@@ -232,7 +230,7 @@ WHERE s.token_hash = ? AND u.disabled = 0`, hashToken(tok)))
 	}
 	if renew {
 		// At most one write an hour.
-		if _, err := s.db.ExecContext(ctx, `UPDATE sessions SET last_used_at = ? WHERE id = ? AND COALESCE(last_used_at, 0) <= ?`,
+		if _, err := s.db.ExecContext(ctx, `UPDATE sessions SET last_used_at = $1 WHERE id = $2 AND COALESCE(last_used_at, 0) <= $3`,
 			now.Unix(), sess.ID, now.Add(-time.Hour).Unix()); err != nil {
 			return Session{}, err
 		}
@@ -242,7 +240,7 @@ WHERE s.token_hash = ? AND u.disabled = 0`, hashToken(tok)))
 		if sess.ExpiresAt.After(limit) {
 			sess.ExpiresAt = limit
 		}
-		if _, err := s.db.ExecContext(ctx, `UPDATE sessions SET expires_at = ? WHERE id = ?`, sess.ExpiresAt.Unix(), sess.ID); err != nil {
+		if _, err := s.db.ExecContext(ctx, `UPDATE sessions SET expires_at = $1 WHERE id = $2`, sess.ExpiresAt.Unix(), sess.ID); err != nil {
 			return Session{}, err
 		}
 	}
@@ -250,17 +248,17 @@ WHERE s.token_hash = ? AND u.disabled = 0`, hashToken(tok)))
 }
 
 func (s *Store) deleteSession(ctx context.Context, id int64) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, id)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE id = $1`, id)
 	return err
 }
 
 // removeUser deletes the user with passkeys, invites, sessions and (through them) locks.
 func (s *Store) removeUser(ctx context.Context, name string) error {
-	return s.deleteUser(ctx, `DELETE FROM users WHERE name = ?`, name)
+	return s.deleteUser(ctx, `DELETE FROM users WHERE name = $1`, name)
 }
 
 func (s *Store) removeUserByID(ctx context.Context, id int64) error {
-	return s.deleteUser(ctx, `DELETE FROM users WHERE id = ?`, id)
+	return s.deleteUser(ctx, `DELETE FROM users WHERE id = $1`, id)
 }
 
 func (s *Store) deleteUser(ctx context.Context, query string, arg any) error {

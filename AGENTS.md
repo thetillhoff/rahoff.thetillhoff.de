@@ -4,7 +4,7 @@ Showcase site for a hobby artist and goldsmith. He edits all content live in the
 
 ## Stack
 
-- One Go binary, flat `package main` in `server/`. `modernc.org/sqlite` (pure Go, no cgo). Distroless image, user 65532, port 80.
+- One Go binary, flat `package main` in `server/`. `pgx` (stdlib driver, pure Go, no cgo) on Postgres. Distroless image, user 65532, port 80.
 - `CGO_ENABLED=0` everywhere, and build tag `nodynamic` for every `go` command: the WebP library then uses its pure Go code and never a system libwebp. A dependency that needs cgo is not allowed.
 - Edit mode is plain JavaScript with a JSON API. No Node build step, no htmx.
 - Pattern source: `~/code/wedding-website` (Dockerfile, CI, Flux image automation).
@@ -17,14 +17,16 @@ make up     # build image, run at http://localhost:8080
 make down
 ```
 
-- A container that runs the image against a host folder needs `--userns=keep-id:uid=65532,gid=65532` (the distroless user). Without it the database does not open (`unable to open database file`). Never use `--user 0`.
+- `make up` starts a Postgres container next to the app. `make test` starts a throwaway Postgres and runs the tests on it. The tests read `TEST_DATABASE_URL` and give each test its own schema (`testDatabaseURL`).
 - The image embeds the templates and assets. After a template or CSS change, run `make down && make up`.
 - Create an invite: `docker exec rahoff /rahoff invite <name>` (local) or `make invite NAME=<name>` (cluster).
 
-## Database and files
+## Database
 
-- One connection (`SetMaxOpenConns(1)`) and `PRAGMA foreign_keys=ON`. One replica: the PVC is ReadWriteOnce.
-- The database tracks every file on disk. A file gets its row before it is written. Never delete a file without its row.
+- Postgres holds everything, also the photo bytes (`files.data`). `DATABASE_URL` is required. The migrations run under an advisory lock at start (`migrate`).
+- A photo has one `files` row per width (width 0 is the source). The rows go with the photo (`ON DELETE CASCADE`): the trash sweep needs no file step.
+- One replica for now. Not yet shared between replicas: the passkey ceremonies (`ceremonies`) and the failure counters (`counter`) live in memory.
+- `import-sqlite <db> <files-dir>` copies the data of the last SQLite release into an empty database. It stays until the go-live is done (`TODO.md`).
 
 ## Deployment
 
@@ -86,8 +88,8 @@ Versions are pinned here because Renovate does not see them.
 
 ## Browser tests
 
-`server/e2e/edit.js` (edit mode), `server/e2e/users.js` (actions on users) and `server/e2e/account.js` (account page, discard) use a virtual passkey. They are not part of `go test`. `users.js` and `account.js` need an empty database and no photo folder.
+`server/e2e/edit.js` (edit mode), `server/e2e/users.js` (actions on users) and `server/e2e/account.js` (account page, discard) use a virtual passkey. They are not part of `go test`. `users.js` and `account.js` need an empty database.
 
-1. Seed a data directory, start the binary with `ORIGIN=http://localhost:8099`, and create an invite: `rahoff invite <name>`.
+1. Start a fresh Postgres database (`make up`, or `docker run postgres`), start the binary with `DATABASE_URL` and with `ORIGIN=http://localhost:8099`, and create an invite: `rahoff invite <name>`.
 2. Run the script in the Playwright image (skill `playwright-bazzite`) with `INVITE_URL` set and the photo folder mounted at `/photos/Trauer`.
-3. Use a fresh data directory for each run: the script changes content.
+3. Use a fresh database for each run: the script changes content.

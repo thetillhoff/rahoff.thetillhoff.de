@@ -23,7 +23,7 @@ type TrashItem struct {
 }
 
 type SweepReport struct {
-	TrashPurged, FilesRemoved, FilesMissing, ViewsTrimmed, SessionsRemoved int
+	TrashPurged, ViewsTrimmed, SessionsRemoved int
 }
 
 // trashPage moves the page and its whole subtree to the trash and returns the number of pages.
@@ -49,10 +49,10 @@ func (s *Store) trashPage(ctx context.Context, id int64) (int, error) {
 	defer tx.Rollback()
 	now := s.now().Unix()
 	for _, sp := range sub {
-		if _, err := tx.ExecContext(ctx, `UPDATE pages SET deleted_at = ?, updated_at = ? WHERE id = ?`, now, now, sp.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE pages SET deleted_at = $1, updated_at = $2 WHERE id = $3`, now, now, sp.ID); err != nil {
 			return 0, err
 		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM locks WHERE page_id = ?`, sp.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM locks WHERE page_id = $1`, sp.ID); err != nil {
 			return 0, err
 		}
 	}
@@ -70,7 +70,7 @@ func (s *Store) trashPage(ctx context.Context, id int64) (int, error) {
 
 func (s *Store) liveBlockIDs(ctx context.Context, tx *sql.Tx, pageID, except int64) ([]int64, error) {
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id FROM blocks WHERE page_id = ? AND deleted_at IS NULL AND id <> ? ORDER BY position, id`, pageID, except)
+		`SELECT id FROM blocks WHERE page_id = $1 AND deleted_at IS NULL AND id <> $2 ORDER BY position, id`, pageID, except)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +88,7 @@ func (s *Store) liveBlockIDs(ctx context.Context, tx *sql.Tx, pageID, except int
 
 func writeBlockPositions(ctx context.Context, tx *sql.Tx, ids []int64) error {
 	for i, id := range ids {
-		if _, err := tx.ExecContext(ctx, `UPDATE blocks SET position = ? WHERE id = ?`, i, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE blocks SET position = $1 WHERE id = $2`, i, id); err != nil {
 			return err
 		}
 	}
@@ -98,7 +98,7 @@ func writeBlockPositions(ctx context.Context, tx *sql.Tx, ids []int64) error {
 // densifyPhotos renumbers the live gallery photos of a page from 0.
 func densifyPhotos(ctx context.Context, tx *sql.Tx, pageID int64) error {
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id FROM photos WHERE page_id = ? AND role = 'gallery' AND deleted_at IS NULL ORDER BY position, id`, pageID)
+		`SELECT id FROM photos WHERE page_id = $1 AND role = 'gallery' AND deleted_at IS NULL ORDER BY position, id`, pageID)
 	if err != nil {
 		return err
 	}
@@ -110,7 +110,7 @@ func densifyPhotos(ctx context.Context, tx *sql.Tx, pageID int64) error {
 	}
 	rows.Close()
 	for i, id := range ids {
-		if _, err := tx.ExecContext(ctx, `UPDATE photos SET position = ? WHERE id = ?`, i, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE photos SET position = $1 WHERE id = $2`, i, id); err != nil {
 			return err
 		}
 	}
@@ -121,7 +121,7 @@ func densifyPhotos(ctx context.Context, tx *sql.Tx, pageID int64) error {
 func (s *Store) trashBlock(ctx context.Context, id int64) error {
 	var pageID int64
 	var typ, data string
-	err := s.db.QueryRowContext(ctx, `SELECT page_id, type, data FROM blocks WHERE id = ? AND deleted_at IS NULL`, id).Scan(&pageID, &typ, &data)
+	err := s.db.QueryRowContext(ctx, `SELECT page_id, type, data FROM blocks WHERE id = $1 AND deleted_at IS NULL`, id).Scan(&pageID, &typ, &data)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -134,18 +134,18 @@ func (s *Store) trashBlock(ctx context.Context, id int64) error {
 	}
 	defer tx.Rollback()
 	now := s.now().Unix()
-	if _, err := tx.ExecContext(ctx, `UPDATE blocks SET deleted_at = ? WHERE id = ?`, now, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE blocks SET deleted_at = $1 WHERE id = $2`, now, id); err != nil {
 		return err
 	}
 	switch typ {
 	case BlockPhotos:
 		_, err = tx.ExecContext(ctx,
-			`UPDATE photos SET deleted_at = ?, deleted_with_block = ? WHERE page_id = ? AND role = 'gallery' AND deleted_at IS NULL`, now, id, pageID)
+			`UPDATE photos SET deleted_at = $1, deleted_with_block = $2 WHERE page_id = $3 AND role = 'gallery' AND deleted_at IS NULL`, now, id, pageID)
 	case BlockBanner:
 		var d BannerData
 		if err = json.Unmarshal([]byte(data), &d); err == nil && d.PhotoID > 0 {
 			_, err = tx.ExecContext(ctx,
-				`UPDATE photos SET deleted_at = ?, deleted_with_block = ? WHERE id = ? AND role = 'custom' AND deleted_at IS NULL`, now, id, d.PhotoID)
+				`UPDATE photos SET deleted_at = $1, deleted_with_block = $2 WHERE id = $3 AND role = 'custom' AND deleted_at IS NULL`, now, id, d.PhotoID)
 		}
 	}
 	if err != nil {
@@ -178,13 +178,13 @@ func (s *Store) trashPhoto(ctx context.Context, id int64) error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE photos SET deleted_at = ? WHERE id = ?`, s.now().Unix(), id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE photos SET deleted_at = $1 WHERE id = $2`, s.now().Unix(), id); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE pages SET cover_photo_id = NULL WHERE cover_photo_id = ?`, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE pages SET cover_photo_id = NULL WHERE cover_photo_id = $1`, id); err != nil {
 		return err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT id, data FROM blocks WHERE page_id = ? AND type = 'banner' AND deleted_at IS NULL`, p.PageID)
+	rows, err := tx.QueryContext(ctx, `SELECT id, data FROM blocks WHERE page_id = $1 AND type = 'banner' AND deleted_at IS NULL`, p.PageID)
 	if err != nil {
 		return err
 	}
@@ -209,7 +209,7 @@ func (s *Store) trashPhoto(ctx context.Context, id int64) error {
 	}
 	rows.Close()
 	for _, u := range updates {
-		if _, err := tx.ExecContext(ctx, `UPDATE blocks SET data = ? WHERE id = ?`, u.data, u.id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE blocks SET data = $1 WHERE id = $2`, u.data, u.id); err != nil {
 			return err
 		}
 	}
@@ -314,10 +314,10 @@ func (s *Store) restorePage(ctx context.Context, id int64) error {
 		return err
 	}
 	var pos int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pages WHERE parent_id = ? AND deleted_at IS NULL`, parent).Scan(&pos); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pages WHERE parent_id = $1 AND deleted_at IS NULL`, parent).Scan(&pos); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE pages SET parent_id = ?, position = ? WHERE id = ?`, parent, pos, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE pages SET parent_id = $1, position = $2 WHERE id = $3`, parent, pos, id); err != nil {
 		return err
 	}
 	if err := repath(ctx, tx, id, path); err != nil {
@@ -325,12 +325,12 @@ func (s *Store) restorePage(ctx context.Context, id int64) error {
 	}
 	if _, err := tx.ExecContext(ctx, `
 WITH RECURSIVE sub(id) AS (
-  SELECT ? UNION ALL SELECT c.id FROM pages c JOIN sub ON c.parent_id = sub.id WHERE c.deleted_at = ?
-) UPDATE pages SET deleted_at = NULL, updated_at = ? WHERE id IN (SELECT id FROM sub)`, id, del, s.now().Unix()); err != nil {
+  SELECT $1 UNION ALL SELECT c.id FROM pages c JOIN sub ON c.parent_id = sub.id WHERE c.deleted_at = $2
+) UPDATE pages SET deleted_at = NULL, updated_at = $3 WHERE id IN (SELECT id FROM sub)`, id, del, s.now().Unix()); err != nil {
 		return err
 	}
 	if hide {
-		if _, err := tx.ExecContext(ctx, `UPDATE pages SET visible = 0 WHERE id = ?`, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE pages SET visible = FALSE WHERE id = $1`, id); err != nil {
 			return err
 		}
 	}
@@ -341,7 +341,7 @@ func (s *Store) restoreBlock(ctx context.Context, id int64) error {
 	var pageID int64
 	var pos int
 	var del sql.NullInt64
-	err := s.db.QueryRowContext(ctx, `SELECT page_id, position, deleted_at FROM blocks WHERE id = ?`, id).Scan(&pageID, &pos, &del)
+	err := s.db.QueryRowContext(ctx, `SELECT page_id, position, deleted_at FROM blocks WHERE id = $1`, id).Scan(&pageID, &pos, &del)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && !del.Valid) {
 		return ErrNotFound
 	}
@@ -363,10 +363,10 @@ func (s *Store) restoreBlock(ctx context.Context, id int64) error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE blocks SET deleted_at = NULL WHERE id = ?`, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE blocks SET deleted_at = NULL WHERE id = $1`, id); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE photos SET deleted_at = NULL, deleted_with_block = NULL WHERE deleted_with_block = ?`, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE photos SET deleted_at = NULL, deleted_with_block = NULL WHERE deleted_with_block = $1`, id); err != nil {
 		return err
 	}
 	live, err := s.liveBlockIDs(ctx, tx, pageID, id)
@@ -407,7 +407,7 @@ func (s *Store) restorePhoto(ctx context.Context, id int64) error {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE photos SET deleted_at = NULL, deleted_with_block = NULL, position = 1000000 WHERE id = ?`, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE photos SET deleted_at = NULL, deleted_with_block = NULL, position = 1000000 WHERE id = $1`, id); err != nil {
 		return err
 	}
 	if err := densifyPhotos(ctx, tx, p.PageID); err != nil {
@@ -429,14 +429,10 @@ func (s *Store) sweep(ctx context.Context) (SweepReport, error) {
 		return rep, err
 	}
 	defer tx.Rollback()
-	const doomedPhotos = `(SELECT id FROM photos WHERE deleted_at < ?1 OR page_id IN (SELECT id FROM pages WHERE deleted_at < ?1))`
-	if _, err := tx.ExecContext(ctx, `UPDATE files SET state = 'deleting' WHERE photo_id IN `+doomedPhotos, cutoff); err != nil {
-		return rep, err
-	}
 	for _, q := range []string{
-		`DELETE FROM photos WHERE deleted_at < ?1 OR page_id IN (SELECT id FROM pages WHERE deleted_at < ?1)`,
-		`DELETE FROM blocks WHERE deleted_at < ?1`,
-		`DELETE FROM pages WHERE deleted_at < ?1`,
+		`DELETE FROM photos WHERE deleted_at < $1 OR page_id IN (SELECT id FROM pages WHERE deleted_at < $1)`, // the files go with their photo
+		`DELETE FROM blocks WHERE deleted_at < $1`,
+		`DELETE FROM pages WHERE deleted_at < $1`,
 	} {
 		res, err := tx.ExecContext(ctx, q, cutoff)
 		if err != nil {
@@ -446,30 +442,26 @@ func (s *Store) sweep(ctx context.Context) (SweepReport, error) {
 		rep.TrashPurged += int(n)
 	}
 	res, err := tx.ExecContext(ctx,
-		`UPDATE views SET visitor_hash = NULL, referrer = NULL WHERE ts < ? AND (visitor_hash IS NOT NULL OR referrer IS NOT NULL)`,
+		`UPDATE views SET visitor_hash = NULL, referrer = NULL WHERE ts < $1 AND (visitor_hash IS NOT NULL OR referrer IS NOT NULL)`,
 		now-90*86400)
 	if err != nil {
 		return rep, err
 	}
 	n, _ := res.RowsAffected()
 	rep.ViewsTrimmed = int(n)
-	res, err = tx.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at < ?`, now)
+	res, err = tx.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at < $1`, now)
 	if err != nil {
 		return rep, err
 	}
 	n, _ = res.RowsAffected()
 	rep.SessionsRemoved = int(n)
-	if _, err := tx.ExecContext(ctx, `DELETE FROM invites WHERE used_at IS NOT NULL OR expires_at < ?`, now); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM invites WHERE used_at IS NOT NULL OR expires_at < $1`, now); err != nil {
 		return rep, err
 	}
 	if err := tx.Commit(); err != nil {
 		return rep, err
 	}
-	rep.FilesRemoved, rep.FilesMissing, err = s.purgeFiles(ctx)
-	if err != nil {
-		return rep, err
-	}
-	return rep, s.purgeStalePending(ctx, 24*time.Hour)
+	return rep, nil
 }
 
 // startSweeper sweeps once at start, then every `every`. A failed run is logged and the next run tries again.

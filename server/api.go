@@ -101,7 +101,7 @@ func photoJSON(p Photo) map[string]any {
 func (s *Store) block(ctx context.Context, id int64) (Block, error) {
 	var b Block
 	var data string
-	err := s.db.QueryRowContext(ctx, `SELECT id, page_id, type, position, data FROM blocks WHERE id = ? AND deleted_at IS NULL`, id).
+	err := s.db.QueryRowContext(ctx, `SELECT id, page_id, type, position, data FROM blocks WHERE id = $1 AND deleted_at IS NULL`, id).
 		Scan(&b.ID, &b.PageID, &b.Type, &b.Position, &data)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Block{}, ErrNotFound
@@ -113,7 +113,7 @@ func (s *Store) block(ctx context.Context, id int64) (Block, error) {
 // pageOf finds the page of a block or photo, also when it is in the trash.
 func (s *Store) pageOf(ctx context.Context, table string, id int64) (int64, error) {
 	var pageID int64
-	err := s.db.QueryRowContext(ctx, `SELECT page_id FROM `+table+` WHERE id = ?`, id).Scan(&pageID)
+	err := s.db.QueryRowContext(ctx, `SELECT page_id FROM `+table+` WHERE id = $1`, id).Scan(&pageID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, ErrNotFound
 	}
@@ -137,7 +137,7 @@ func (a *App) apiGetPage(w http.ResponseWriter, r *http.Request, _ Session) {
 		a.fail(w, err)
 		return
 	}
-	rows, err := a.store.db.QueryContext(r.Context(), `SELECT id FROM photos WHERE page_id = ? AND deleted_at IS NULL ORDER BY role, position`, id)
+	rows, err := a.store.db.QueryContext(r.Context(), `SELECT id FROM photos WHERE page_id = $1 AND deleted_at IS NULL ORDER BY role, position`, id)
 	if err != nil {
 		a.fail(w, err)
 		return
@@ -317,7 +317,7 @@ func (a *App) apiSubtree(w http.ResponseWriter, r *http.Request, _ Session) {
 	walk = func(p Page, path []string) error {
 		path = append(append([]string{}, path...), p.Title)
 		var photos int
-		if err := a.store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM photos WHERE page_id = ? AND deleted_at IS NULL`, p.ID).Scan(&photos); err != nil {
+		if err := a.store.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM photos WHERE page_id = $1 AND deleted_at IS NULL`, p.ID).Scan(&photos); err != nil {
 			return err
 		}
 		items = append(items, map[string]any{
@@ -561,7 +561,7 @@ func (s *Store) trashCustomIfUnused(ctx context.Context, photoID int64) error {
 		return nil
 	}
 	var cover int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pages WHERE cover_photo_id = ? AND deleted_at IS NULL`, photoID).Scan(&cover); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM pages WHERE cover_photo_id = $1 AND deleted_at IS NULL`, photoID).Scan(&cover); err != nil {
 		return err
 	}
 	if cover > 0 {

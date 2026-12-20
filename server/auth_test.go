@@ -134,7 +134,7 @@ func TestOnlyTokenHashIsStored(t *testing.T) {
 	u := newTestUser(t, s)
 	tok, _, _ := s.newSession(bg, u.ID)
 	var n int
-	s.db.QueryRow(`SELECT COUNT(*) FROM sessions WHERE token_hash = ?`, tok).Scan(&n)
+	s.db.QueryRow(`SELECT COUNT(*) FROM sessions WHERE token_hash = $1`, tok).Scan(&n)
 	if n != 0 {
 		t.Fatal("the raw token must not be stored")
 	}
@@ -145,7 +145,7 @@ func TestRemoveUserKillsSessionsAndLocks(t *testing.T) {
 	u := newTestUser(t, s)
 	tok, sess, _ := s.newSession(bg, u.ID)
 	p := mk(t, s, 1, "werk", "P")
-	s.db.Exec(`INSERT INTO locks(page_id, session_id, created_at) VALUES (?, ?, 0)`, p.ID, sess.ID)
+	s.db.Exec(`INSERT INTO locks(page_id, session_id, created_at) VALUES ($1, $2, 0)`, p.ID, sess.ID)
 	if err := s.removeUser(bg, "rainer"); err != nil {
 		t.Fatal(err)
 	}

@@ -113,7 +113,7 @@ func ipVersion(ip string) int {
 
 func (s *Store) recordView(ctx context.Context, v View) error {
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO views(ts, page_id, path, client_kind, client_name, country, referrer, visitor_hash, ip_version) VALUES (?, ?, ?, ?, ?, ?, NULLIF(?, ''), NULLIF(?, ''), ?)`,
+		`INSERT INTO views(ts, page_id, path, client_kind, client_name, country, referrer, visitor_hash, ip_version) VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), NULLIF($8, ''), $9)`,
 		s.now().Unix(), v.PageID, v.Path, v.Kind, v.Name, v.Country, v.Referrer, v.Hash, v.IPVersion)
 	return err
 }
@@ -170,7 +170,7 @@ func (s *Store) statsReport(ctx context.Context, days int) (StatsReport, error) 
 	rep := StatsReport{Days: days}
 	from := s.now().Add(-time.Duration(days) * 24 * time.Hour).Unix()
 	to := s.now().Unix()
-	vs, err := s.db.QueryContext(ctx, `SELECT ts, COALESCE(visitor_hash, ''), client_kind FROM views WHERE ts >= ? AND ts <= ?`, from, to)
+	vs, err := s.db.QueryContext(ctx, `SELECT ts, COALESCE(visitor_hash, ''), client_kind FROM views WHERE ts >= $1 AND ts <= $2`, from, to)
 	if err != nil {
 		return rep, err
 	}
@@ -191,26 +191,26 @@ func (s *Store) statsReport(ctx context.Context, days int) (StatsReport, error) 
 	rep.Persons = rep.Kinds[0]
 	if rep.Pages, err = s.rows(ctx, `
 SELECT COALESCE(p.title, v.path), COUNT(*) AS n FROM views v LEFT JOIN pages p ON p.id = v.page_id
-WHERE v.client_kind = 'person' AND v.ts >= ? AND v.ts <= ? GROUP BY v.page_id, v.path ORDER BY n DESC, 1 LIMIT 15`, from, to); err != nil {
+WHERE v.client_kind = 'person' AND v.ts >= $1 AND v.ts <= $2 GROUP BY v.page_id, p.title, v.path ORDER BY n DESC, 1 LIMIT 15`, from, to); err != nil {
 		return rep, err
 	}
 	if rep.Countries, err = s.rows(ctx, `
-SELECT country, COUNT(*) AS n FROM views WHERE client_kind = 'person' AND country <> '' AND ts >= ? AND ts <= ?
+SELECT country, COUNT(*) AS n FROM views WHERE client_kind = 'person' AND country <> '' AND ts >= $1 AND ts <= $2
 GROUP BY country ORDER BY n DESC, 1 LIMIT 15`, from, to); err != nil {
 		return rep, err
 	}
 	if rep.Referrers, err = s.rows(ctx, `
-SELECT referrer, COUNT(*) AS n FROM views WHERE client_kind = 'person' AND referrer IS NOT NULL AND ts >= ? AND ts <= ?
+SELECT referrer, COUNT(*) AS n FROM views WHERE client_kind = 'person' AND referrer IS NOT NULL AND ts >= $1 AND ts <= $2
 GROUP BY referrer ORDER BY n DESC, 1 LIMIT 15`, from, to); err != nil {
 		return rep, err
 	}
 	if rep.IPVersions, err = s.rows(ctx, `
-SELECT 'IPv' || ip_version, COUNT(*) FROM views WHERE client_kind = 'person' AND ip_version <> 0 AND ts >= ? AND ts <= ?
+SELECT 'IPv' || ip_version, COUNT(*) FROM views WHERE client_kind = 'person' AND ip_version <> 0 AND ts >= $1 AND ts <= $2
 GROUP BY ip_version ORDER BY ip_version`, from, to); err != nil {
 		return rep, err
 	}
 	rep.Agents, err = s.rows(ctx, `
-SELECT client_name, COUNT(*) AS n FROM views WHERE client_kind <> 'person' AND ts >= ? AND ts <= ?
+SELECT client_name, COUNT(*) AS n FROM views WHERE client_kind <> 'person' AND ts >= $1 AND ts <= $2
 GROUP BY client_name ORDER BY n DESC, 1 LIMIT 15`, from, to)
 	return rep, err
 }

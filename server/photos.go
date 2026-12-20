@@ -9,12 +9,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"image"
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
-	"log"
 	"math"
 	"time"
 
@@ -273,7 +271,7 @@ func (s *Store) photo(ctx context.Context, id int64) (Photo, error) {
 	var crop sql.NullString
 	var deleted sql.NullInt64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, page_id, role, position, rotation, crop_json, updated_at, deleted_at FROM photos WHERE id = ?`, id).
+		`SELECT id, page_id, role, position, rotation, crop_json, updated_at, deleted_at FROM photos WHERE id = $1`, id).
 		Scan(&p.ID, &p.PageID, &p.Role, &p.Position, &p.Rotation, &crop, &p.UpdatedAt, &deleted)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Photo{}, ErrNotFound
@@ -294,45 +292,12 @@ func (s *Store) photo(ctx context.Context, id int64) (Photo, error) {
 	return p, nil
 }
 
-type pendingFile struct {
-	id   int64
-	path string
-	data []byte
-}
-
-func (s *Store) reservePending(ctx context.Context, tx *sql.Tx, photoID int64, width, height int, rel string, data []byte) (pendingFile, error) {
-	fid, err := s.reserveFile(ctx, tx, photoID, width, rel)
-	if err != nil {
-		return pendingFile{}, err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE files SET height = ? WHERE id = ?`, height, fid); err != nil {
-		return pendingFile{}, err
-	}
-	return pendingFile{fid, rel, data}, nil
-}
-
 func webpHeight(data []byte) int {
 	cfg, err := webp.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return 0
 	}
 	return cfg.Height
-}
-
-func (s *Store) writeAndMark(ctx context.Context, files []pendingFile) error {
-	for _, f := range files {
-		if err := s.files.write(f.path, bytes.NewReader(f.data)); err != nil {
-			return err
-		}
-		if err := s.markReady(ctx, f.id); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func derivedPath(photoID int64, width int) string {
-	return fmt.Sprintf("photos/%d/%d-%s.webp", photoID, width, randHex())
 }
 
 // addPhoto stores the upright source and the derived versions. Encoding runs before the transaction:
@@ -365,28 +330,21 @@ func (s *Store) addPhoto(ctx context.Context, pageID int64, role string, r io.Re
 	defer tx.Rollback()
 	var pos int
 	if err := tx.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM photos WHERE page_id = ? AND role = ? AND deleted_at IS NULL`, pageID, role).Scan(&pos); err != nil {
+		`SELECT COUNT(*) FROM photos WHERE page_id = $1 AND role = $2 AND deleted_at IS NULL`, pageID, role).Scan(&pos); err != nil {
 		return Photo{}, err
 	}
 	now := s.now().Unix()
-	res, err := tx.ExecContext(ctx, `INSERT INTO photos(page_id, role, position, updated_at) VALUES (?, ?, ?, ?)`, pageID, role, pos, now)
-	if err != nil {
+	var id int64
+	if err := tx.QueryRowContext(ctx, `INSERT INTO photos(page_id, role, position, updated_at) VALUES ($1, $2, $3, $4) RETURNING id`, pageID, role, pos, now).Scan(&id); err != nil {
 		return Photo{}, err
 	}
-	id, _ := res.LastInsertId()
-	var files []pendingFile
-	srcPath := fmt.Sprintf("photos/%d/src.webp", id)
-	f, err := s.reservePending(ctx, tx, id, 0, img.Bounds().Dy(), srcPath, srcData)
-	if err != nil {
+	if err := s.putFile(ctx, tx, id, 0, img.Bounds().Dy(), srcData); err != nil {
 		return Photo{}, err
 	}
-	files = append(files, f)
 	for w, data := range versions {
-		f, err := s.reservePending(ctx, tx, id, w, webpHeight(data), derivedPath(id, w), data)
-		if err != nil {
+		if err := s.putFile(ctx, tx, id, w, webpHeight(data), data); err != nil {
 			return Photo{}, err
 		}
-		files = append(files, f)
 	}
 	if err := s.touch(ctx, tx, pageID); err != nil {
 		return Photo{}, err
@@ -394,13 +352,10 @@ func (s *Store) addPhoto(ctx context.Context, pageID int64, role string, r io.Re
 	if err := tx.Commit(); err != nil {
 		return Photo{}, err
 	}
-	if err := s.writeAndMark(ctx, files); err != nil {
-		return Photo{}, err
-	}
 	return s.photo(ctx, id)
 }
 
-// updatePhoto re-renders the derived versions from the source. The old versions go to purge.
+// updatePhoto re-renders the derived versions from the source and replaces the old ones.
 func (s *Store) updatePhoto(ctx context.Context, id int64, rotation int, crop *Crop) error {
 	p, err := s.photo(ctx, id)
 	if err != nil {
@@ -409,16 +364,7 @@ func (s *Store) updatePhoto(ctx context.Context, id int64, rotation int, crop *C
 	if p.DeletedAt != nil {
 		return ErrNotFound
 	}
-	var srcPath string
-	if err := s.db.QueryRowContext(ctx,
-		`SELECT path FROM files WHERE photo_id = ? AND width = 0 AND state = 'ready'`, id).Scan(&srcPath); err != nil {
-		return err
-	}
-	abs, err := s.files.abs(srcPath)
-	if err != nil {
-		return err
-	}
-	srcData, err := readFile(abs)
+	srcData, err := s.sourceData(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -440,18 +386,15 @@ func (s *Store) updatePhoto(ctx context.Context, id int64, rotation int, crop *C
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE files SET state = 'deleting' WHERE photo_id = ? AND width > 0`, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM files WHERE photo_id = $1 AND width > 0`, id); err != nil {
 		return err
 	}
-	var files []pendingFile
 	for w, data := range versions {
-		f, err := s.reservePending(ctx, tx, id, w, webpHeight(data), derivedPath(id, w), data)
-		if err != nil {
+		if err := s.putFile(ctx, tx, id, w, webpHeight(data), data); err != nil {
 			return err
 		}
-		files = append(files, f)
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE photos SET rotation = ?, crop_json = ?, updated_at = ? WHERE id = ?`,
+	if _, err := tx.ExecContext(ctx, `UPDATE photos SET rotation = $1, crop_json = $2, updated_at = $3 WHERE id = $4`,
 		rotation, cropJSON, s.now().Unix(), id); err != nil {
 		return err
 	}
@@ -461,19 +404,13 @@ func (s *Store) updatePhoto(ctx context.Context, id int64, rotation int, crop *C
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	if err := s.writeAndMark(ctx, files); err != nil {
-		return err
-	}
-	if _, _, err := s.purgeFiles(ctx); err != nil {
-		log.Printf("purge after photo update: %v", err) // the daily sweep repeats it
-	}
 	return nil
 }
 
 // reorderPhotos orders the gallery photos of a page. Custom photos are not part of the order.
 func (s *Store) reorderPhotos(ctx context.Context, pageID int64, ids []int64) error {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id FROM photos WHERE page_id = ? AND role = 'gallery' AND deleted_at IS NULL`, pageID)
+		`SELECT id FROM photos WHERE page_id = $1 AND role = 'gallery' AND deleted_at IS NULL`, pageID)
 	if err != nil {
 		return err
 	}
@@ -499,7 +436,7 @@ func (s *Store) reorderPhotos(ctx context.Context, pageID int64, ids []int64) er
 	}
 	defer tx.Rollback()
 	for i, id := range ids {
-		if _, err := tx.ExecContext(ctx, `UPDATE photos SET position = ? WHERE id = ?`, i, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE photos SET position = $1 WHERE id = $2`, i, id); err != nil {
 			return err
 		}
 	}
@@ -517,33 +454,6 @@ func (s *Store) setCover(ctx context.Context, pageID, photoID int64) error {
 	if p.PageID != pageID || p.DeletedAt != nil {
 		return invalid("the cover must be a photo of the page")
 	}
-	_, err = s.db.ExecContext(ctx, `UPDATE pages SET cover_photo_id = ?, updated_at = ? WHERE id = ?`, photoID, s.now().Unix(), pageID)
+	_, err = s.db.ExecContext(ctx, `UPDATE pages SET cover_photo_id = $1, updated_at = $2 WHERE id = $3`, photoID, s.now().Unix(), pageID)
 	return err
-}
-
-// photoFile returns the path of the smallest ready version that is at least `width` wide, else the largest.
-func (s *Store) photoFile(ctx context.Context, photoID int64, width int) (string, error) {
-	rows, err := s.db.QueryContext(ctx, `
-SELECT f.path, f.width FROM files f JOIN photos p ON p.id = f.photo_id
-WHERE f.photo_id = ? AND f.state = 'ready' AND f.width > 0 AND p.deleted_at IS NULL ORDER BY f.width`, photoID)
-	if err != nil {
-		return "", err
-	}
-	defer rows.Close()
-	best := ""
-	for rows.Next() {
-		var path string
-		var w int
-		if err := rows.Scan(&path, &w); err != nil {
-			return "", err
-		}
-		best = path
-		if w >= width {
-			return path, nil
-		}
-	}
-	if best == "" {
-		return "", ErrNotFound
-	}
-	return best, rows.Err()
 }

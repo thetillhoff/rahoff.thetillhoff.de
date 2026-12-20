@@ -4,131 +4,34 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
-	"io"
-	"log"
-	"os"
-	"path/filepath"
-	"strings"
-	"time"
 )
 
-// FileStore is the directory that holds photo files. Every file also has a row in `files`.
-type FileStore struct {
-	root string
-}
-
-func (fs *FileStore) abs(rel string) (string, error) {
-	clean := filepath.Clean(rel)
-	if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("invalid file path %q", rel)
-	}
-	return filepath.Join(fs.root, clean), nil
-}
-
-// write stores r atomically: a reader never sees a half-written file.
-func (fs *FileStore) write(rel string, r io.Reader) error {
-	path, err := fs.abs(rel)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := io.Copy(tmp, r); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
-}
-
-// reserveFile records a file before it is written, so a crash leaves a row and never an unknown file.
-func (s *Store) reserveFile(ctx context.Context, tx *sql.Tx, photoID int64, width int, rel string) (int64, error) {
-	res, err := tx.ExecContext(ctx,
-		`INSERT INTO files(photo_id, path, width, state, created_at) VALUES (?, ?, ?, 'pending', ?)`,
-		photoID, rel, width, s.now().Unix())
-	if err != nil {
-		return 0, err
-	}
-	return res.LastInsertId()
-}
-
-func (s *Store) markReady(ctx context.Context, fileID int64) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE files SET state = 'ready' WHERE id = ?`, fileID)
+// putFile stores one version of a photo. Width 0 is the upright source.
+func (s *Store) putFile(ctx context.Context, tx *sql.Tx, photoID int64, width, height int, data []byte) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO files(photo_id, width, height, data) VALUES ($1, $2, $3, $4)`, photoID, width, height, data)
 	return err
 }
 
-func (s *Store) markFilesDeleting(ctx context.Context, tx *sql.Tx, photoIDs []int64) error {
-	for _, id := range photoIDs {
-		if _, err := tx.ExecContext(ctx, `UPDATE files SET state = 'deleting' WHERE photo_id = ?`, id); err != nil {
-			return err
-		}
+// sourceData returns the upright source of a photo.
+func (s *Store) sourceData(ctx context.Context, photoID int64) ([]byte, error) {
+	var data []byte
+	err := s.db.QueryRowContext(ctx, `SELECT data FROM files WHERE photo_id = $1 AND width = 0`, photoID).Scan(&data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
 	}
-	return nil
+	return data, err
 }
 
-// purgeFiles removes every file in state `deleting`, then its row. A missing file is skipped with a log line.
-func (s *Store) purgeFiles(ctx context.Context) (removed, missing int, err error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, path FROM files WHERE state = 'deleting'`)
-	if err != nil {
-		return 0, 0, err
+// photoData returns the smallest served version that is at least `width` wide, else the largest.
+func (s *Store) photoData(ctx context.Context, photoID int64, width int) ([]byte, error) {
+	var data []byte
+	err := s.db.QueryRowContext(ctx, `
+SELECT f.data FROM files f JOIN photos p ON p.id = f.photo_id
+WHERE f.photo_id = $1 AND f.width > 0 AND p.deleted_at IS NULL
+ORDER BY (f.width >= $2) DESC, CASE WHEN f.width >= $2 THEN f.width ELSE -f.width END
+LIMIT 1`, photoID, width).Scan(&data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
 	}
-	type entry struct {
-		id   int64
-		path string
-	}
-	var entries []entry
-	for rows.Next() {
-		var e entry
-		if err := rows.Scan(&e.id, &e.path); err != nil {
-			rows.Close()
-			return 0, 0, err
-		}
-		entries = append(entries, e)
-	}
-	if err := rows.Err(); err != nil {
-		rows.Close()
-		return 0, 0, err
-	}
-	rows.Close()
-	for _, e := range entries {
-		path, err := s.files.abs(e.path)
-		if err != nil {
-			return removed, missing, err
-		}
-		switch err := os.Remove(path); {
-		case err == nil:
-			removed++
-		case errors.Is(err, os.ErrNotExist):
-			missing++
-			log.Printf("purge: file already missing: %s", e.path)
-		default:
-			return removed, missing, err
-		}
-		if _, err := s.db.ExecContext(ctx, `DELETE FROM files WHERE id = ?`, e.id); err != nil {
-			return removed, missing, err
-		}
-	}
-	return removed, missing, nil
+	return data, err
 }
-
-// purgeStalePending removes rows of uploads that never finished.
-func (s *Store) purgeStalePending(ctx context.Context, olderThan time.Duration) error {
-	cutoff := s.now().Add(-olderThan).Unix()
-	if _, err := s.db.ExecContext(ctx,
-		`UPDATE files SET state = 'deleting' WHERE state = 'pending' AND created_at < ?`, cutoff); err != nil {
-		return err
-	}
-	_, _, err := s.purgeFiles(ctx)
-	return err
-}
-
-func readFile(path string) ([]byte, error) { return os.ReadFile(path) }

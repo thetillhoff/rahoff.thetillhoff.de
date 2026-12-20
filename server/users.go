@@ -49,7 +49,7 @@ func (s *Store) setDisabled(ctx context.Context, id int64, disabled bool) error 
 		return err
 	}
 	defer tx.Rollback()
-	res, err := tx.ExecContext(ctx, `UPDATE users SET disabled = ? WHERE id = ?`, disabled, id)
+	res, err := tx.ExecContext(ctx, `UPDATE users SET disabled = $1 WHERE id = $2`, disabled, id)
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func (s *Store) setDisabled(ctx context.Context, id int64, disabled bool) error 
 		return ErrNotFound
 	}
 	if disabled {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = ?`, id); err != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id = $1`, id); err != nil {
 			return err
 		}
 	}
@@ -72,16 +72,16 @@ func (s *Store) resetPasskeys(ctx context.Context, id int64) (string, error) {
 	}
 	defer tx.Rollback()
 	var exists int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE id = ?`, id).Scan(&exists); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE id = $1`, id).Scan(&exists); err != nil {
 		return "", err
 	}
 	if exists == 0 {
 		return "", ErrNotFound
 	}
 	for _, q := range []string{
-		`DELETE FROM credentials WHERE user_id = ?`,
-		`DELETE FROM sessions WHERE user_id = ?`,
-		`DELETE FROM invites WHERE user_id = ?`,
+		`DELETE FROM credentials WHERE user_id = $1`,
+		`DELETE FROM sessions WHERE user_id = $1`,
+		`DELETE FROM invites WHERE user_id = $1`,
 	} {
 		if _, err := tx.ExecContext(ctx, q, id); err != nil {
 			return "", err
@@ -111,7 +111,7 @@ func (a *App) inviteURL(token string) string { return a.cfg.Origin + "/invite#" 
 func (s *Store) userName(ctx context.Context, id int64) string {
 	var name string
 	// An unknown ID gives an empty name; the action itself reports it.
-	_ = s.db.QueryRowContext(ctx, `SELECT name FROM users WHERE id = ?`, id).Scan(&name)
+	_ = s.db.QueryRowContext(ctx, `SELECT name FROM users WHERE id = $1`, id).Scan(&name)
 	return name
 }
 
