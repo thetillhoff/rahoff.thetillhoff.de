@@ -2,7 +2,6 @@
 
 ## Move to Postgres (branch `feat/postgres`)
 
-- Run `make test` once: the tests have not run yet (no Postgres was available to the agent). Fix what fails.
 - Infra: add Postgres on k8s (CloudNativePG or a StatefulSet) in `~/code/infra/kubernetes/apps/hydra/rahoff/`, a Secret with `DATABASE_URL`, and drop the PVC from the deployment. Do not merge the branch before: the new image needs `DATABASE_URL` and a main build deploys at once.
 - Cutover: start the last SQLite image once (it records `0008_normalize_layouts`), copy `rahoff.db` and `files/` from the PVC, run `rahoff import-sqlite` against the empty Postgres, check a ring page with its photos, then switch the deployment.
 - After the cutover: delete `sqliteimport.go`, its test, the `import-sqlite` command and `modernc.org/sqlite`.

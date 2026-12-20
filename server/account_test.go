@@ -91,7 +91,8 @@ func TestNamesThatDifferOnlyInCaseAreOneUser(t *testing.T) {
 func TestAFailedRedemptionLeavesTheInviteUsable(t *testing.T) {
 	a := newAuthApp(t)
 	token, _ := a.store.createInvite(bg, "Neu")
-	if _, err := a.store.db.Exec(`CREATE TRIGGER no_keys BEFORE INSERT ON credentials BEGIN SELECT RAISE(ABORT, 'full'); END`); err != nil {
+	if _, err := a.store.db.Exec(`CREATE FUNCTION no_keys() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'full'; END $$ LANGUAGE plpgsql;
+		CREATE TRIGGER no_keys BEFORE INSERT ON credentials FOR EACH ROW EXECUTE FUNCTION no_keys()`); err != nil {
 		t.Fatal(err)
 	}
 	if _, rec := redeem(t, a, token); rec.Code == 200 {

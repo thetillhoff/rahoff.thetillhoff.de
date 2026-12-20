@@ -325,7 +325,7 @@ func (s *Store) restorePage(ctx context.Context, id int64) error {
 	}
 	if _, err := tx.ExecContext(ctx, `
 WITH RECURSIVE sub(id) AS (
-  SELECT $1 UNION ALL SELECT c.id FROM pages c JOIN sub ON c.parent_id = sub.id WHERE c.deleted_at = $2
+  SELECT $1::bigint UNION ALL SELECT c.id FROM pages c JOIN sub ON c.parent_id = sub.id WHERE c.deleted_at = $2
 ) UPDATE pages SET deleted_at = NULL, updated_at = $3 WHERE id IN (SELECT id FROM sub)`, id, del, s.now().Unix()); err != nil {
 		return err
 	}
