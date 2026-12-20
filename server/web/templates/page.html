@@ -37,7 +37,4 @@
 {{if .Empty}}<p class="empty-notice">Hier gibt es bisher noch keine Inhalte. Schau doch später nochmal vorbei!</p>{{end}}
 {{if eq .Page.Layout "werk"}}{{template "werk" .Blocks}}{{else}}{{range .Blocks}}{{template "block" .}}
 {{end}}{{end}}
-<p class="inquiry">
-  <a class="button" href="{{.Mailto}}">Anfragen</a>
-</p>
 {{end}}

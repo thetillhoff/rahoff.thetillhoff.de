@@ -22,7 +22,6 @@
   --text-xl: 1.5rem;
   --text-2xl: clamp(1.75rem, 1.2rem + 2.4vw, 2.75rem);
   --radius: 4px;
-  --measure: 65ch;
   --page-width: 72rem;
 }
 
@@ -47,10 +46,8 @@ h4 { font-size: var(--text-md); margin: var(--space-md) 0 var(--space-xs); }
 .wrap { width: 100%; max-width: var(--page-width); margin-inline: auto; padding-inline: var(--space-md); }
 main { flex: 1; padding-bottom: var(--space-xl); }
 main:focus { outline: none; }
-/* The start page: a column in the middle of the free space, with left-aligned text. */
+/* The start page: content centred vertically in the free space, as wide as the header. */
 main.start { display: flex; flex-direction: column; justify-content: center; }
-main.start > :not(.sr-only) { width: 100%; max-width: 50rem; margin-inline: auto; }
-main.start .prose { max-width: 50rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .skip { position: absolute; left: var(--space-md); top: var(--space-sm); padding: var(--space-sm) var(--space-md); background: var(--color-accent); color: var(--color-on-accent); transform: translateY(-300%); z-index: 10; }
 .skip:focus { transform: none; }
@@ -79,7 +76,7 @@ main.start .prose { max-width: 50rem; }
 .crumbs li + li::before { content: "/"; margin-right: var(--space-sm); color: var(--color-muted); }
 .crumbs a { display: inline-block; padding-block: var(--space-xs); }
 
-.prose { max-width: var(--measure); margin-block: var(--space-md); }
+.prose { margin-block: var(--space-md); }
 .prose > :first-child { margin-top: 0; }
 .prose p, .prose ul, .prose ol { margin: 0 0 var(--space-md); }
 .prose li { margin-bottom: var(--space-xs); }
@@ -139,7 +136,7 @@ main.start .prose { max-width: 50rem; }
 .button { display: inline-block; padding: var(--space-sm) var(--space-lg); min-height: 44px; line-height: 28px; background: var(--color-accent); color: var(--color-on-accent); text-decoration: none; font-weight: 600; border-radius: var(--radius); border: 0; cursor: pointer; font-family: inherit; font-size: inherit; }
 .button:hover { filter: brightness(1.25); }
 .inquiry .button { flex: 1 1 auto; max-width: 20rem; text-align: center; }
-.inquiry { display: flex; justify-content: center; margin: var(--space-xl) 0 0; padding-top: var(--space-md); border-top: 1px solid var(--color-line); }
+.inquiry { display: flex; justify-content: center; margin-block: var(--space-xl) var(--space-md); }
 
 .notice { background: var(--color-notice-bg); color: var(--color-notice-ink); padding: var(--space-sm) var(--space-md); border-radius: var(--radius); margin: var(--space-md) 0 0; }
 

@@ -23,9 +23,8 @@ export function enhanceBlocks(main, ctx) {
     $$('section.block', main).forEach((section, i) => enhanceBlock(section, ctx, fixed[i]));
     return;
   }
-  const anchor = $('.inquiry', main);
   const container = h('div', { class: 'blocks' });
-  anchor.before(container);
+  main.append(container);
   for (const section of $$('section.block', main)) container.append(section);
   for (const section of $$('section.block', container)) enhanceBlock(section, ctx);
 

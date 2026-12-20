@@ -42,6 +42,7 @@
 <main id="main" tabindex="-1" class="wrap{{if .IsRoot}} start{{end}}"{{if .Editor}}{{with .Page}} data-session="{{$.SessionKey}}" data-page-id="{{.ID}}" data-updated="{{.UpdatedAt}}" data-layout="{{.Layout}}"{{end}}{{end}}>
 {{template "content" .}}
 </main>
+{{if and .Page (not .IsRoot)}}<p class="wrap inquiry"><a class="button" href="{{.Mailto}}">Anfragen</a></p>{{end}}
 <footer class="site-footer">
   <div class="wrap footer-row">
     <p>{{range .Footer}}<a href="{{.URL}}">{{.Title}}</a> {{end}}</p>
