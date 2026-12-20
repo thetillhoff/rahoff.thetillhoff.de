@@ -10,7 +10,6 @@ export function pageBar(ctx, page) {
 
   if (!isRoot) {
     const title = h('input', { type: 'text', class: 'field page-title', value: page.title, 'aria-label': 'Titel der Seite', required: true });
-    title.addEventListener('input', () => title.classList.toggle('unsaved', false));
     title.addEventListener('change', async () => {
       if (!title.value.trim()) { title.value = page.title; return; }
       const r = await save('title', 'PATCH', `/api/pages/${ctx.pageId}`, { title: title.value.trim() }, title);

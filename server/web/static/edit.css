@@ -5,7 +5,9 @@
   --color-ok: #0a6b2d;
 }
 
-.admin { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-sm); }
+.admin { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-sm); }
+.discard-bar:has([hidden]) { display: none; }
+.discard-bar { padding-top: var(--space-sm); }
 /* The list hangs from the header row, not from the button: the button can wrap to a second row on a narrow phone. */
 .header-row { position: relative; }
 .admin-menu summary { list-style: none; }
@@ -39,14 +41,17 @@ label .field { display: block; width: 100%; margin-top: var(--space-xs); }
 .page-bar .page-title { flex: 1; }
 .bar-switch { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; }
 .bar-switch input { width: 1.25rem; height: 1.25rem; }
-.edit-status:empty { display: none; }
-.edit-status { font-size: var(--text-sm); color: var(--color-ok); }
-.edit-status[data-kind="warn"] { color: var(--color-unsaved); font-weight: 600; }
-.edit-status[data-kind="error"] { color: var(--color-danger); font-weight: 600; }
-
-/* unsaved: orange bar and the words, never colour alone */
-.unsaved { outline: 2px solid var(--color-unsaved); outline-offset: 2px; position: relative; }
-.unsaved::after { content: "noch nicht gespeichert"; position: absolute; top: -0.9rem; right: 0; background: var(--color-unsaved); color: #fff; font-size: 0.75rem; padding: 0 var(--space-sm); border-radius: var(--radius); }
+/* Save state of a card: yellow until the server confirms, green for 5 s after. The label says it too, never colour alone. */
+.page-bar { position: relative; border: 1px solid transparent; }
+section.block[data-save], .page-bar[data-save] { border-style: solid; }
+section.block[data-save="unsaved"], .page-bar[data-save="unsaved"] { border-color: var(--color-unsaved); box-shadow: 0 0 0 1px var(--color-unsaved); }
+section.block[data-save="saved"], .page-bar[data-save="saved"] { border-color: var(--color-ok); box-shadow: 0 0 0 1px var(--color-ok); }
+[data-save]::after { position: absolute; top: -0.9rem; right: var(--space-sm); color: #fff; font-size: 0.75rem; padding: 0 var(--space-sm); border-radius: var(--radius); }
+[data-save="unsaved"]::after { content: "noch nicht gespeichert"; background: var(--color-unsaved); }
+[data-save="saved"]::after { content: "gespeichert"; background: var(--color-ok); }
+.save-message { flex: 0 0 100%; margin: 0 0 var(--space-sm); font-size: var(--text-sm); font-weight: 600; }
+.save-message--error { color: var(--color-danger); }
+.save-message--info { color: var(--color-unsaved); }
 
 /* blocks */
 .blocks { margin-top: var(--space-md); }

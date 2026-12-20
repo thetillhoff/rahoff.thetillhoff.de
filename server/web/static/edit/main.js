@@ -78,7 +78,7 @@ const ctx = {
     try { await fetch(location.href, { method: 'HEAD', credentials: 'same-origin' }); } catch { this.fail(new NetworkError()); return; }
     draft.discardAll();
     await this.refresh();
-    draft.setStatus('Verworfen');
+    draft.clearMarks();
   },
 };
 

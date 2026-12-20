@@ -2,7 +2,7 @@
 
 import { $, $$, h, toast } from './ui.js';
 import { api, upload } from './api.js';
-import { save, setStatus } from './draft.js';
+import { save, markCard } from './draft.js';
 
 let uploads = 0;
 window.addEventListener('beforeunload', (e) => {
@@ -22,16 +22,17 @@ export function chooseFiles(multiple, onPick) {
 }
 
 // uploadPhotos sends files with a progress status and returns the response, or null when it failed.
-export async function uploadPhotos(ctx, files, role, pageId = ctx.pageId) {
+export async function uploadPhotos(ctx, files, role, pageId, el) {
   uploads++;
-  setStatus(`Lädt hoch … 0 %`);
+  const progress = (f) => markCard(el, 'unsaved', `Lädt hoch … ${Math.round(f * 100)} %`, 'info');
+  progress(0);
   try {
-    const res = await upload(`/api/pages/${pageId}/photos?role=${role}`, files, (f) => setStatus(`Lädt hoch … ${Math.round(f * 100)} %`));
-    setStatus('Gespeichert');
+    const res = await upload(`/api/pages/${pageId}/photos?role=${role}`, files, progress);
+    markCard(el, 'saved');
     ctx.reportUpload(res);
     return res;
   } catch (err) {
-    setStatus('Nicht gespeichert', 'error');
+    markCard(el, 'unsaved', err.message || 'Das Hochladen ist fehlgeschlagen.');
     ctx.fail(err);
     return null;
   } finally {
@@ -41,7 +42,7 @@ export async function uploadPhotos(ctx, files, role, pageId = ctx.pageId) {
 
 export function enhancePhotosBlock(section, ctx, extras) {
   const input = chooseFiles(true, async (files) => {
-    if (await uploadPhotos(ctx, files, 'gallery')) await ctx.refresh();
+    if (await uploadPhotos(ctx, files, 'gallery', ctx.pageId, section)) await ctx.refresh();
   });
   extras.append(h('button', { type: 'button', class: 'link-button', onclick: () => input.click() }, 'Fotos hochladen'), input);
 
@@ -50,7 +51,7 @@ export function enhancePhotosBlock(section, ctx, extras) {
     if (!e.dataTransfer?.files.length) return;
     e.preventDefault();
     const files = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith('image/'));
-    if (files.length && (await uploadPhotos(ctx, files, 'gallery'))) await ctx.refresh();
+    if (files.length && (await uploadPhotos(ctx, files, 'gallery', ctx.pageId, section))) await ctx.refresh();
   });
 
   const list = $('ul.gallery', section);

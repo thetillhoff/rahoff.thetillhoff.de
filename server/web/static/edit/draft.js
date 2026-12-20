@@ -75,41 +75,59 @@ export function discardDraft(id) {
   localStorage.removeItem(storageKey(id));
 }
 
-export function setStatus(text, kind = '') {
-  const el = document.getElementById('edit-status');
-  if (!el) return;
-  el.textContent = text;
-  el.dataset.kind = kind;
+// The save state shows on the card that holds the field: data-save is "unsaved" or "saved", and a message sits at its top.
+const SAVED_SHOWN_MS = 5000;
+const clearTimers = new WeakMap();
+// A change without a card (the order of the blocks) shows only the error toast.
+const cardOf = (el) => el?.closest?.('.block, .page-bar');
+
+export function markCard(el, state, message = '', kind = 'error') {
+  const card = cardOf(el);
+  if (!card || !card.isConnected) return;
+  clearTimeout(clearTimers.get(card));
+  if (state) card.dataset.save = state; else delete card.dataset.save;
+  card.querySelector(':scope > .save-message')?.remove();
+  if (message) {
+    const p = document.createElement('p');
+    p.className = `save-message save-message--${kind}`;
+    p.setAttribute('role', kind === 'error' ? 'alert' : 'status');
+    p.textContent = message;
+    card.prepend(p);
+  }
+  if (state === 'saved') clearTimers.set(card, setTimeout(() => markCard(card, null), SAVED_SHOWN_MS));
 }
 
-function mark(el, unsaved) {
-  if (el && el.isConnected) el.classList.toggle('unsaved', unsaved);
+// clearMarks removes every save state, for example after the editor discarded the changes.
+export function clearMarks() {
+  for (const card of document.querySelectorAll('[data-save]')) markCard(card, null);
 }
+
+const failureText = (err) => (err instanceof NetworkError ? 'Keine Verbindung zum Server. Die Änderung bleibt im Browser erhalten und wird erneut versucht.'
+  : err instanceof LoginCancelled ? 'Nicht angemeldet. Die Änderung bleibt im Browser erhalten.'
+  : err.message || 'Es ist ein Fehler aufgetreten.');
 
 async function attempt(key) {
   const item = pending.get(key);
   if (!item) return null;
-  setStatus('Speichert …');
   try {
     const result = await api(item.method, item.path, item.body);
     if (pending.get(key) === item) pending.delete(key);
     persist();
-    mark(item.el, false);
-    setStatus(pending.size ? 'Speichert …' : 'Gespeichert');
+    const card = cardOf(item.el);
+    const waiting = [...pending.values()].some((v) => cardOf(v.el) === card);
+    markCard(card, waiting ? 'unsaved' : 'saved');
     return result ?? {};
   } catch (err) {
     const keep = err instanceof NetworkError || err instanceof LoginCancelled || (err instanceof ApiError && err.status >= 500);
     if (keep) {
       item.failed = true;
       showDiscard();
-      mark(item.el, true);
-      setStatus('noch nicht gespeichert', 'warn');
+      markCard(item.el, 'unsaved', failureText(err));
       return null;
     }
     if (pending.get(key) === item) pending.delete(key);
     persist();
-    mark(item.el, false);
-    setStatus('Nicht gespeichert', 'error');
+    markCard(item.el, 'unsaved', failureText(err));
     onError(err);
     return null;
   }
@@ -118,6 +136,7 @@ async function attempt(key) {
 // track writes a change to localStorage without sending it yet (for text that is still being typed).
 export function track(key, method, path, body, el) {
   pending.set(key, { method, path, body, el });
+  if (cardOf(el)?.dataset.save !== 'unsaved') markCard(el, 'unsaved');
   persist();
 }
 

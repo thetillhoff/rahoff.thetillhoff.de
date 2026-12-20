@@ -103,7 +103,7 @@ function enhanceCovers(section, ctx) {
     const pageId = Number(card.dataset.cardPage);
     const title = $('.card-title', card).textContent;
     const files = chooseFiles(false, async (picked) => {
-      const res = await uploadPhotos(ctx, picked, 'custom', pageId);
+      const res = await uploadPhotos(ctx, picked, 'custom', pageId, card);
       if (!res?.photos.length) return;
       await setCover(ctx, pageId, res.photos[0].id);
     });

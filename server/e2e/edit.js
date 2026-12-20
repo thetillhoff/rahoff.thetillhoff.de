@@ -15,7 +15,7 @@ function check(name, ok, detail = '') {
 
 async function diag(page) {
   return page.evaluate(() => JSON.stringify({
-    status: document.getElementById('edit-status')?.textContent,
+    saves: [...document.querySelectorAll('[data-save]')].map((x) => x.dataset.save),
     dialogs: [...document.querySelectorAll('dialog[open]')].map((d) => d.innerText.slice(0, 120)),
     toasts: [...document.querySelectorAll('.toast')].map((x) => x.innerText),
   }));
@@ -49,16 +49,19 @@ async function diag(page) {
   await prose.click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type(' Zusatz-E2E');
-  await page.waitForFunction(() => document.getElementById('edit-status').textContent === 'Gespeichert', null, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('.block[data-save="saved"]'), null, { timeout: 5000 });
   await page.reload();
   await page.waitForSelector('body.editing');
   check('typed text survives a reload', (await page.locator('.prose').first().innerText()).includes('Zusatz-E2E'));
 
   // 4. move the text block above the photos
   const order = () => page.$$eval('section.block', (s) => s.map((x) => x.dataset.blockType));
+  await page.locator('section.block').nth(1).locator('[data-act="up"]').waitFor();
   const before = await order();
-  await page.locator('section.block').nth(1).locator('[data-act="up"]').click();
-  await page.waitForFunction(() => document.getElementById('edit-status').textContent === 'Gespeichert');
+  await Promise.all([
+    page.waitForResponse((res) => /blocks\/order/.test(res.url())),
+    page.locator('section.block').nth(1).locator('[data-act="up"]').click(),
+  ]);
   await page.reload();
   await page.waitForSelector('body.editing');
   const after = await order();
@@ -101,8 +104,8 @@ async function diag(page) {
   await text.click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type(' OFFLINE-TEXT');
-  await page.waitForFunction(() => document.getElementById('edit-status').textContent === 'noch nicht gespeichert', null, { timeout: 8000 });
-  check('a failed save is marked as not saved yet', (await page.locator('.unsaved').count()) >= 1);
+  await page.waitForFunction(() => document.querySelector('.block[data-save="unsaved"] > .save-message--error'), null, { timeout: 8000 });
+  check('a failed save keeps the card yellow and shows the reason at its top', true);
   // A closed tab takes its virtual authenticator along: carry the passkey over to the next tab.
   const { credentials } = await cdp.send('WebAuthn.getCredentials', { authenticatorId });
   await page.close({ runBeforeUnload: false });
@@ -131,7 +134,7 @@ async function diag(page) {
   page.on('response', (r) => { if (/\/api\//.test(r.url())) net.push(`${r.request().method()} ${r.status()} ${r.url().replace(BASE, '')}`); });
   await page.waitForSelector('dialog[open] >> text=Bitte erneut anmelden', { timeout: 8000 });
   await page.click('dialog[open] button:has-text("Mit Passkey anmelden")');
-  await page.waitForFunction(() => document.getElementById('edit-status').textContent === 'Gespeichert', null, { timeout: 10000 })
+  await page.waitForFunction(() => document.querySelector('[data-save="saved"]'), null, { timeout: 10000 })
     .catch(async (e) => { console.log('DIAG', await diag(page), errors.join(' | '), '\nNET', net.join('\n    ')); throw e; });
   await page.waitForTimeout(500);
   const saved = await page.evaluate(async () => (await (await fetch('/api/pages/' + document.getElementById('main').dataset.pageId)).json()).blocks.find((b) => b.type === 'text').data.html);

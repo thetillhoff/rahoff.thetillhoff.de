@@ -25,8 +25,6 @@
       </ul>
     </nav>
     {{if .Editor}}<div class="admin">
-      <span id="edit-status" class="edit-status" role="status" aria-live="polite"></span>
-      <button type="button" id="draft-discard" class="button button--danger" hidden>Ungespeichertes verwerfen</button>
       <details class="admin-menu">
         <summary class="button button--plain">Admin</summary>
         <ul class="admin-list">
@@ -40,6 +38,7 @@
     </div>{{end}}
   </div>
 </header>
+{{if .Editor}}<div class="wrap discard-bar"><button type="button" id="draft-discard" class="button button--danger" hidden>Ungespeichertes verwerfen</button></div>{{end}}
 <main id="main" tabindex="-1" class="wrap{{if .IsRoot}} start{{end}}"{{if .Editor}}{{with .Page}} data-session="{{$.SessionKey}}" data-page-id="{{.ID}}" data-updated="{{.UpdatedAt}}" data-layout="{{.Layout}}"{{end}}{{end}}>
 {{template "content" .}}
 </main>
