@@ -3,7 +3,6 @@
 ## Postgres follow-ups
 
 - Run the browser tests in `server/e2e/` once against Postgres: only `go test` ran on it.
-- Check the live site after the move: sign in with the passkey, edit and save a page, upload a photo.
 - Two replicas: move the passkey ceremonies (`ceremonies` in `webauthn.go`) and the failure counters (`ratelimit.go`) from memory into the database. Check the read-then-write spots (`pathFree`, block and page `position`) under concurrent requests. Postgres has many connections.
 
 ## Go-live (needs the operator)
