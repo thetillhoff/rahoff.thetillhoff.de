@@ -20,7 +20,6 @@ import (
 type Config struct {
 	Addr         string
 	DatabaseURL  string
-	DataDir      string // an old SQLite database in it moves to Postgres at start
 	Origin       string
 	ContactEmail string
 	IPHashKey    []byte
@@ -36,7 +35,6 @@ func loadConfig(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		Addr:         or("ADDR", ":80"),
 		DatabaseURL:  getenv("DATABASE_URL"),
-		DataDir:      getenv("DATA_DIR"),
 		Origin:       strings.TrimRight(or("ORIGIN", "https://rahoff.thetillhoff.de"), "/"),
 		ContactEmail: or("CONTACT_EMAIL", "rahoff@email.de"),
 		IPHashKey:    []byte(getenv("IP_HASH_KEY")),
@@ -137,9 +135,6 @@ func serve(cfg Config) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := app.store.migrateFromSQLite(ctx, cfg.DataDir); err != nil {
-		return err
-	}
 	app.store.startSweeper(ctx, 24*time.Hour)
 	srv := &http.Server{Addr: cfg.Addr, Handler: app.routes(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go func() {

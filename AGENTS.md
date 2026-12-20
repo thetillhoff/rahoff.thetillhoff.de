@@ -26,7 +26,6 @@ make down
 - Postgres holds everything, also the photo bytes (`files.data`). `DATABASE_URL` is required. The migrations run under an advisory lock at start (`migrate`).
 - A photo has one `files` row per width (width 0 is the source). The rows go with the photo (`ON DELETE CASCADE`): the trash sweep needs no file step.
 - One replica for now. Not yet shared between replicas: the passkey ceremonies (`ceremonies`) and the failure counters (`counter`) live in memory.
-- `DATA_DIR` is optional. When `DATA_DIR/rahoff.db` exists at start and Postgres is empty, `migrateFromSQLite` copies it (rows, ids, photo files from `DATA_DIR/files`) and renames it to `rahoff.db.migrated`. The SQLite release before must have run once on that file. The code stays until the move is done (`TODO.md`).
 
 ## Deployment
 
@@ -41,7 +40,7 @@ make down
 - Every change of a page passes `requireLock` (a lock belongs to one login session). Every request that changes state passes `sameSiteOnly`. Tree changes also pass `checkSubtreeFree`.
 - Static files are served at `/static/<hash>/...` (`assetVersion`, template function `static`). Cloudflare keeps assets for hours whatever the origin sends, so an unversioned address pairs a new page with an old style: the gallery then shows as a plain list. A script reaches its siblings with relative imports or `import.meta.url`, never with `/static/...`.
 - Public photos are cached for one day, not as `immutable`: a CDN keeps a photo of a hidden page for that long. The origin answers 404 at once.
-- Impressum and Datenschutz are ordinary free-layout pages (`/impressum`, `/datenschutz`, moved in from the old SQLite data; a fresh database has none). `footerPaths` in `site.go` moves them from the main menu to the footer and keeps them out of the start page grid. The editor changes their text like any page. A hidden or deleted one leaves the footer.
+- Impressum and Datenschutz are ordinary free-layout pages (`/impressum`, `/datenschutz`; a fresh database has none). `footerPaths` in `site.go` moves them from the main menu to the footer and keeps them out of the start page grid. The editor changes their text like any page. A hidden or deleted one leaves the footer.
 - A new page starts hidden. A hidden page hides its subpages.
 - A page has a layout (`pages.layout`): `werk` (fixed blocks: photos, execution, description), `category` (fixed: text and the grid of subpages) or `free` (blocks in any order). Only the start page and categories take subpages. The API refuses to add, move or remove blocks of a fixed layout (`requireFreeLayout`), so every werk and category looks the same.
 - The main menu is a `popover` panel with a "Menü" button below 44rem and a plain row above it (CSS only, no script: the content security policy forbids inline script). In the header, the logo takes the free space, so "Menü" and "Admin" sit together on the right. Above 44rem the menu fills the space between logo and Admin and wraps inside it. The Admin list hangs from the header row (`edit.css`), not from its button. A browser without `popover` support (before Safari 17) gets the plain row at every width (`@supports not selector(:popover-open)`).

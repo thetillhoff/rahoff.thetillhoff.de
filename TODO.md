@@ -1,12 +1,11 @@
 # TODO
 
-## Move to Postgres (branch `feat/postgres`)
+## Postgres follow-ups
 
-- Cutover is automatic: the first start with `DATA_DIR` and an empty Postgres moves the data. Check a ring page with its photos afterwards.
-- Next change: delete `sqliteimport.go`, its test, `DATA_DIR`, `modernc.org/sqlite`, and in the infra repo the volume (`pvc.yaml`) after the Longhorn volume is no longer needed.
+- Infra repo: remove `pvc.yaml`, its volume mount and `DATA_DIR` from `deployment.yaml` once the old SQLite file `rahoff.db.migrated` is no longer needed. Deleting the volume destroys that file.
 - Run the browser tests in `server/e2e/` once against Postgres: only `go test` ran on it.
 - Check the live site after the move: sign in with the passkey, edit and save a page, upload a photo.
-- Two replicas: move the passkey ceremonies (`ceremonies` in `webauthn.go`) and the failure counters (`ratelimit.go`) from memory into the database. Check the read-then-write spots (`pathFree`, block and page `position`) under concurrent requests: SQLite had one connection, Postgres has many.
+- Two replicas: move the passkey ceremonies (`ceremonies` in `webauthn.go`) and the failure counters (`ratelimit.go`) from memory into the database. Check the read-then-write spots (`pathFree`, block and page `position`) under concurrent requests. Postgres has many connections.
 
 ## Go-live (needs the operator)
 
